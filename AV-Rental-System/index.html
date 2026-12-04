@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>北藝視聽設備查詢系統 v1.2.3</title>
+    <title>北藝視聽設備查詢系統 v1.2.4</title>
     <link rel="manifest" href="./manifest.webmanifest">
     <meta name="theme-color" content="#1e1e1e">
     <meta name="mobile-web-app-capable" content="yes">
@@ -587,13 +587,6 @@
 
         <!-- 免費模式專屬切換：廳院別 + 設備類別 -->
         <div id="freeControls" class="free-controls">
-            <div class="venue-tabs" role="tablist" aria-label="廳院切換">
-                <button type="button" class="venue-btn active" data-venue="ST" onclick="switchVenue('ST')">ST 超級大劇院</button>
-                <button type="button" class="venue-btn" data-venue="GT" onclick="switchVenue('GT')">GT 大劇院</button>
-                <button type="button" class="venue-btn" data-venue="GP" onclick="switchVenue('GP')">GP 球劇場</button>
-                <button type="button" class="venue-btn" data-venue="BB" onclick="switchVenue('BB')">BB 藍盒子</button>
-                <button type="button" class="venue-btn" data-venue="ALL" onclick="switchVenue('ALL')">全部四館</button>
-            </div>
             <div id="categoryPills" class="category-pills"></div>
         </div>
 
@@ -1076,7 +1069,6 @@ const freeCategoryDefs = [
 // 3. 狀態管理與搜尋邏輯
 // ==========================================
 let currentMode = 'paid';      // 'paid' | 'free'
-let currentVenue = 'ST';       // 'ST' | 'GT' | 'GP' | 'BB' | 'ALL'
 let currentCategory = 'all';   // 'all' | 'control' | 'speaker' | 'monitor' | 'mic' | 'intercom' | 'cable'
 
 function escapeRegExp(string) {
@@ -1225,19 +1217,6 @@ function switchMode(mode) {
     performSearch();
 }
 
-function switchVenue(venue) {
-    currentVenue = venue;
-    document.querySelectorAll('.venue-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.venue === venue);
-    });
-    // 保留目前選取的類別；若新廳院沒有該類別才退回「全部類別」
-    const keys = venue === 'ALL' ? ['ST', 'GT', 'GP', 'BB'] : [venue];
-    const hasCat = keys.some(vk => freeEquipmentData[vk].sections.some(sec => sec.categoryKey === currentCategory));
-    if (currentCategory !== 'all' && !hasCat) currentCategory = 'all';
-    renderCategoryPills();
-    performSearch();
-}
-
 function switchCategory(catKey) {
     currentCategory = catKey;
     renderCategoryPills();
@@ -1246,9 +1225,8 @@ function switchCategory(catKey) {
 
 function renderCategoryPills() {
     const container = document.getElementById('categoryPills');
-    const venueKeys = currentVenue === 'ALL' ? ['ST', 'GT', 'GP', 'BB'] : [currentVenue];
     const availableCats = new Set();
-    venueKeys.forEach(vk => {
+    ['GT', 'GP', 'BB'].forEach(vk => {
         freeEquipmentData[vk].sections.forEach(sec => availableCats.add(sec.categoryKey));
     });
 
@@ -1345,9 +1323,11 @@ function buildFreeTotals() {
     freeEquipmentData.GT.sections.forEach(sec => { catTitles[sec.categoryKey] = sec.title; });
 
     const byCat = {};
+    const callouts = {};
     physical.forEach(vk => {
         freeEquipmentData[vk].sections.forEach(sec => {
             const list = byCat[sec.categoryKey] = byCat[sec.categoryKey] || new Map();
+            if (sec.callout) (callouts[sec.categoryKey] = callouts[sec.categoryKey] || []).push({ venue: vk, type: sec.calloutType, html: sec.callout });
             sec.items.forEach(item => {
                 const key = `${item.name}||${item.model}`;
                 if (!list.has(key)) {
@@ -1365,6 +1345,7 @@ function buildFreeTotals() {
     return freeCategoryDefs.filter(d => d.key !== 'all' && byCat[d.key]).map(d => ({
         categoryKey: d.key,
         title: catTitles[d.key] || d.label,
+        callouts: callouts[d.key] || [],
         items: Array.from(byCat[d.key].values()).map(r => ({
             ...r,
             total: r.byVenue.GT + r.byVenue.GP + r.byVenue.BB
@@ -1377,7 +1358,7 @@ function renderFreeTotals(rawQuery) {
     const noticeEl = document.getElementById('freeNotice');
     const resultCount = document.getElementById('resultCount');
 
-    noticeEl.innerHTML = '顯示 <strong>全部四館總數</strong>（2026/11/10 更新版）：相同項目與型號的數量為 <strong>GT + GP + BB</strong> 合計；ST 超級大劇院為 GT + BB 合併使用，不重複計入。各廳院的說明與使用須知，請切換至該廳院查看。';
+    noticeEl.innerHTML = '顯示 <strong>全部四館總數</strong>（2026/11/10 更新版）：相同項目與型號的數量為 <strong>GT + GP + BB</strong> 合計；ST 超級大劇院為 GT + BB 合併使用，數量即為 GT + BB 合計，不另列、不重複計入。各廳院的使用須知附於各類別表格下方。';
 
     const fmt = n => n > 0 ? `<span class="qty-val">${n}</span>` : '<span class="empty-dash">—</span>';
     let totalItems = 0;
@@ -1429,6 +1410,7 @@ function renderFreeTotals(rawQuery) {
                         </tbody>
                     </table>
                 </div>
+                ${sec.callouts.map(c => `<div class="${c.type === 'info' ? 'section-callout info-callout' : 'section-callout'}"><span class="venue-badge badge-${c.venue}">${c.venue}</span>${c.html}</div>`).join('')}
             </section>
         `;
     });
@@ -1451,101 +1433,7 @@ function renderFreeTotals(rawQuery) {
 }
 
 function renderFreeSections(rawQuery) {
-    if (currentVenue === 'ALL') {
-        renderFreeTotals(rawQuery);
-        return;
-    }
-
-    const container = document.getElementById('freeSectionsContainer');
-    const noticeEl = document.getElementById('freeNotice');
-    const resultCount = document.getElementById('resultCount');
-
-    const venueKeys = currentVenue === 'ALL' ? ['ST', 'GT', 'GP', 'BB'] : [currentVenue];
-
-    if (currentVenue === 'ALL') {
-        noticeEl.innerHTML = '顯示 <strong>全部四館（ST 超級大劇院、GT 大劇院、GP 球劇場、BB 藍盒子）</strong>（2026/11/10 更新版）免費提供之視聽設備；需付費項目請切換至「收費租賃設備」。';
-    } else {
-        noticeEl.innerHTML = freeEquipmentData[currentVenue].notice;
-    }
-
-    let totalItems = 0;
-    let html = '';
-
-    venueKeys.forEach(vk => {
-        const venueObj = freeEquipmentData[vk];
-        venueObj.sections.forEach(sec => {
-            if (currentCategory !== 'all' && sec.categoryKey !== currentCategory) {
-                return;
-            }
-
-            const matchedItems = sec.items.filter(item => {
-                if (!rawQuery) return true;
-                const textToSearch = `${venueObj.label} ${vk} ${sec.title} ${item.name} ${item.model} ${stripTags(item.remark)}`;
-                return matchesQuery(rawQuery, textToSearch);
-            });
-
-            if (matchedItems.length === 0) return;
-
-            totalItems += matchedItems.length;
-            const venueBadge = currentVenue === 'ALL'
-                ? `<span class="venue-badge badge-${vk}">${vk}</span>`
-                : '';
-
-            const calloutClass = sec.calloutType === 'info' ? 'section-callout info-callout' : 'section-callout';
-
-            html += `
-                <section class="free-section">
-                    <div class="section-header">
-                        <h2 class="section-title">${venueBadge}${sec.title}</h2>
-                        <span class="section-sub">${matchedItems.length} 項</span>
-                    </div>
-                    <div class="table-wrapper">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th class="col-center" style="width: 56px;">No.</th>
-                                    <th style="min-width: 210px;">項目</th>
-                                    <th style="min-width: 180px;">品牌型號</th>
-                                    <th class="col-center" style="width: 80px;">數量</th>
-                                    <th>備註</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                ${matchedItems.map(item => `
-                                    <tr>
-                                        <td class="col-center" style="color: var(--mac-text-secondary);">${item.no}</td>
-                                        <td class="item-name">${item.name}</td>
-                                        <td class="model-cell">${item.model}</td>
-                                        <td class="col-center"><span class="qty-val">${item.qty}</span></td>
-                                        <td class="remark-cell">${item.remark || '<span class="empty-dash">—</span>'}</td>
-                                    </tr>
-                                `).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                    ${sec.callout ? `<div class="${calloutClass}">${sec.callout}</div>` : ''}
-                </section>
-            `;
-        });
-    });
-
-    const scopeLabel = currentVenue === 'ALL' ? '四館合計' : freeEquipmentData[currentVenue].label;
-    resultCount.textContent = `${scopeLabel}・共 ${totalItems} 項免費設備`;
-
-    if (totalItems === 0) {
-        container.innerHTML = `
-            <div class="table-wrapper">
-                <div class="no-result">
-                    <div class="no-result-icon">🎛️</div>
-                    <div style="font-size: 15px; font-weight: 500;">未找到符合的免費設備</div>
-                    <div style="font-size: 12px; margin-top: 6px; opacity: 0.6;">可嘗試切換「全部四館」、「全部類別」，或切換至「收費租賃設備」搜尋</div>
-                </div>
-            </div>
-        `;
-        return;
-    }
-
-    container.innerHTML = html;
+    renderFreeTotals(rawQuery);
 }
 
 function clearSearch() {
