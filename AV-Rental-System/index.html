@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>北藝視聽設備租賃查詢系統 v1.0.2</title>
+    <title>北藝視聽設備查詢系統 v1.2.1</title>
     <link rel="manifest" href="./manifest.webmanifest">
     <meta name="theme-color" content="#1e1e1e">
     <meta name="mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
     <!-- iOS / Android Web App 專用設定 -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="北藝視聽租賃">
+    <meta name="apple-mobile-web-app-title" content="北藝視聽設備">
     <style>
         :root {
             /* macOS Dark Theme 色彩系統 */
@@ -22,6 +22,9 @@
             --mac-card-hover: rgba(50, 50, 54, 0.85);
             --mac-accent: #0a84ff; /* Apple System Blue */
             --mac-accent-glow: rgba(10, 132, 255, 0.25);
+            --mac-green: #30d158;
+            --mac-green-bg: rgba(48, 209, 88, 0.16);
+            --mac-green-border: rgba(48, 209, 88, 0.45);
             --mac-text-primary: #f5f5f7;
             --mac-text-secondary: #a1a1a6;
             --mac-badge-bg: rgba(255, 255, 255, 0.08);
@@ -48,7 +51,7 @@
             color: var(--mac-text-primary);
             margin: 0;
             padding: 0;
-            padding-bottom: 40px;
+            padding-bottom: 48px;
             padding-top: env(safe-area-inset-top);
             padding-left: env(safe-area-inset-left);
             padding-right: env(safe-area-inset-right);
@@ -59,7 +62,7 @@
         .mac-nav {
             position: sticky;
             top: 0;
-            background: rgba(30, 30, 30, 0.85);
+            background: rgba(30, 30, 30, 0.88);
             backdrop-filter: blur(20px) saturate(180%);
             -webkit-backdrop-filter: blur(20px) saturate(180%);
             padding: 12px 20px 14px 20px;
@@ -67,67 +70,142 @@
             z-index: 999;
         }
 
+        .mac-nav-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .mac-top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px 16px;
+            margin-bottom: 12px;
+        }
+
         .mac-window-controls {
             display: flex;
             align-items: center;
             gap: 7px;
-            margin-bottom: 12px;
         }
 
         .mac-dot {
             width: 11px;
             height: 11px;
             border-radius: 50%;
+            flex-shrink: 0;
         }
         .dot-red { background-color: #ff5f57; border: 1px solid #e0443e; }
         .dot-yellow { background-color: #febc2e; border: 1px solid #d8a124; }
         .dot-green { background-color: #28c840; border: 1px solid #1aab29; }
         
         .mac-app-title {
-            font-size: 11px;
+            font-size: 14px;
             font-weight: 600;
-            color: var(--mac-text-secondary);
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
+            color: var(--mac-text-primary);
+            letter-spacing: 1px;
             margin-left: 6px;
+        }
+
+        /* 主模式切換器：收費 vs 免費 */
+        .mode-switcher {
+            display: inline-flex;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid var(--mac-card-border);
+            border-radius: 10px;
+            padding: 3px;
+            gap: 4px;
+        }
+
+        .mode-btn {
+            border: none;
+            background: transparent;
+            color: var(--mac-text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .mode-btn:hover {
+            color: var(--mac-text-primary);
+        }
+
+        .mode-btn.active-paid {
+            background: var(--mac-accent);
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(10, 132, 255, 0.4);
+        }
+
+        .mode-btn.active-free {
+            background: #248a3d;
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(48, 209, 88, 0.35);
+        }
+
+        .search-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
         }
 
         .search-box {
             position: relative;
             display: flex;
             align-items: center;
+            flex: 1 1 320px;
             max-width: 600px;
         }
 
         .search-input {
             width: 100%;
-            padding: 12px 36px 12px 38px;
+            padding: 12px 38px 12px 40px;
             font-size: 15px;
             color: var(--mac-text-primary);
-            background-color: rgba(0, 0, 0, 0.4);
-            border: 1px solid var(--mac-card-border);
+            background-color: rgba(10, 132, 255, 0.08);
+            border: 2px solid #64d2ff;
             border-radius: 10px;
             outline: none;
             transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 0 0 3px var(--mac-accent-glow), 0 0 14px rgba(100, 210, 255, 0.28);
         }
 
         .search-input::placeholder {
-            color: var(--mac-text-secondary);
+            color: #c7c7cc;
             font-size: 14px;
         }
 
         .search-input:focus {
-            border-color: var(--mac-accent);
-            background-color: rgba(0, 0, 0, 0.6);
-            box-shadow: 0 0 0 3px var(--mac-accent-glow), inset 0 1px 3px rgba(0, 0, 0, 0.5);
+            border-color: #ffffff;
+            background-color: rgba(10, 132, 255, 0.15);
+            box-shadow: 0 0 0 4px rgba(100, 210, 255, 0.45), 0 0 20px rgba(100, 210, 255, 0.45);
+        }
+
+        .search-input.free-focus {
+            background-color: rgba(48, 209, 88, 0.08);
+            border-color: var(--mac-green);
+            box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.2), 0 0 14px rgba(48, 209, 88, 0.22);
+        }
+
+        .search-input.free-focus:focus {
+            border-color: #ffffff;
+            background-color: rgba(48, 209, 88, 0.14);
+            box-shadow: 0 0 0 4px rgba(48, 209, 88, 0.35), 0 0 20px rgba(48, 209, 88, 0.4);
         }
 
         .search-icon {
             position: absolute;
-            left: 12px;
+            left: 13px;
             color: var(--mac-text-secondary);
-            font-size: 14px;
+            font-size: 15px;
             pointer-events: none;
         }
 
@@ -138,13 +216,87 @@
             color: #fff;
             border: none;
             border-radius: 50%;
-            width: 18px;
-            height: 18px;
+            width: 20px;
+            height: 20px;
             font-size: 12px;
             display: none;
             align-items: center;
             justify-content: center;
             cursor: pointer;
+        }
+
+        .clear-btn:hover {
+            background: rgba(255, 255, 255, 0.35);
+        }
+
+        /* 免費模式：廳院切換列 & 類別篩選列 */
+        .free-controls {
+            margin-top: 12px;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .free-controls.visible {
+            display: flex;
+        }
+
+        .venue-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .venue-btn {
+            border: 1px solid var(--mac-card-border);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--mac-text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .venue-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--mac-text-primary);
+        }
+
+        .venue-btn.active {
+            background: var(--mac-green-bg);
+            border-color: var(--mac-green-border);
+            color: #63e683;
+        }
+
+        .category-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .cat-pill {
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(0, 0, 0, 0.25);
+            color: var(--mac-text-secondary);
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .cat-pill:hover {
+            color: var(--mac-text-primary);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .cat-pill.active {
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.35);
+            font-weight: 600;
         }
 
         .stats-bar {
@@ -154,13 +306,14 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            max-width: 600px;
+            flex-wrap: wrap;
+            gap: 8px;
             padding: 0 2px;
         }
 
         /* 主容器：寬版排版以容納資料表格 */
         .app-container {
-            padding: 20px 24px;
+            padding: 20px 20px;
             max-width: 1200px;
             margin: 0 auto;
         }
@@ -183,7 +336,7 @@
         }
 
         .data-table th, .data-table td {
-            padding: 14px 16px;
+            padding: 13px 15px;
             border-bottom: 1px solid var(--table-border);
         }
 
@@ -191,8 +344,12 @@
             background-color: var(--table-header-bg);
             color: #70baff;
             font-weight: 600;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             user-select: none;
+        }
+
+        .free-section .data-table th {
+            color: #63e683;
         }
 
         .data-table tbody tr {
@@ -203,26 +360,33 @@
             background-color: var(--table-row-hover);
         }
 
-        .col-center {
-            text-align: center;
+        .data-table tbody tr:last-child td {
+            border-bottom: none;
         }
 
-        .col-right {
-            text-align: right;
-        }
+        .col-center { text-align: center; }
+        .col-right { text-align: right; }
 
         .item-name {
             font-weight: 600;
             color: var(--mac-text-primary);
             white-space: normal;
-            min-width: 220px;
+            min-width: 200px;
             line-height: 1.4;
+        }
+
+        .model-cell {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 13px;
+            color: #d1d1d6;
+            white-space: normal;
+            min-width: 160px;
         }
 
         .remark-cell {
             white-space: normal;
-            min-width: 200px;
-            max-width: 320px;
+            min-width: 190px;
+            max-width: 340px;
             color: var(--mac-text-secondary);
             font-size: 13px;
             line-height: 1.45;
@@ -237,6 +401,11 @@
         .qty-val {
             color: var(--mac-qty-text);
             font-weight: 600;
+        }
+
+        .st-val {
+            color: #64d2ff;
+            font-weight: 700;
         }
 
         .empty-dash {
@@ -254,14 +423,108 @@
             margin-bottom: 2px;
         }
 
+        .venue-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 5px;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .badge-ST { background: rgba(255, 159, 10, 0.24); color: #ffb340; }
+        .badge-GT { background: rgba(10, 132, 255, 0.22); color: #70baff; }
+        .badge-GP { background: rgba(191, 90, 242, 0.22); color: #da8fff; }
+        .badge-BB { background: rgba(48, 209, 88, 0.2); color: #63e683; }
+
         .warning-tag {
             color: var(--mac-warning);
             background-color: var(--mac-warning-bg);
-            padding: 2px 6px;
+            padding: 2px 7px;
             border-radius: 4px;
             font-weight: 500;
             display: inline-block;
             margin-top: 2px;
+        }
+
+        .info-tag {
+            color: #64d2ff;
+            background-color: rgba(100, 210, 255, 0.14);
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-weight: 500;
+            display: inline-block;
+        }
+
+        .notice {
+            margin-bottom: 14px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: var(--mac-text-primary);
+            background: var(--mac-accent-glow);
+            border: 1px solid var(--mac-accent);
+            border-radius: 10px;
+            line-height: 1.55;
+        }
+
+        .free-notice {
+            margin-bottom: 16px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: var(--mac-text-primary);
+            background: rgba(48, 209, 88, 0.12);
+            border: 1px solid var(--mac-green-border);
+            border-radius: 10px;
+            line-height: 1.55;
+        }
+
+        /* 免費設備分類區塊 */
+        .free-section {
+            margin-bottom: 22px;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 8px;
+            padding: 0 4px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--mac-text-primary);
+            margin: 0;
+        }
+
+        .section-sub {
+            font-size: 12px;
+            color: var(--mac-text-secondary);
+            font-weight: 500;
+        }
+
+        .section-callout {
+            margin-top: 8px;
+            padding: 10px 14px;
+            background: rgba(255, 159, 10, 0.1);
+            border: 1px solid rgba(255, 159, 10, 0.35);
+            border-radius: 10px;
+            font-size: 13px;
+            color: #ffd599;
+            line-height: 1.55;
+        }
+
+        .section-callout.info-callout {
+            background: rgba(10, 132, 255, 0.1);
+            border-color: rgba(10, 132, 255, 0.35);
+            color: #bfe0ff;
+        }
+
+        .section-callout a {
+            color: #64d2ff;
+            text-decoration: underline;
         }
 
         .no-result {
@@ -275,78 +538,109 @@
             margin-bottom: 12px;
             opacity: 0.8;
         }
-        .notice {
-            margin-bottom: 14px;
-            padding: 10px 14px;
-            font-size: 13px;
-            color: var(--mac-text-primary);
-            background: var(--mac-accent-glow);
-            border: 1px solid var(--mac-accent);
-            border-radius: 10px;
+
+        @media (max-width: 640px) {
+            .mac-nav { padding: 10px 14px 12px 14px; }
+            .app-container { padding: 14px 12px; }
+            .data-table th, .data-table td { padding: 10px 11px; font-size: 13px; }
+            .mode-btn { padding: 6px 10px; font-size: 12px; }
+            /* 手機：廳院與類別列改為單行橫向捲動，縮短 sticky 頂部列高度 */
+            .free-controls { margin-top: 10px; gap: 6px; }
+            .venue-tabs, .category-pills {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                padding-bottom: 2px;
+            }
+            .venue-tabs::-webkit-scrollbar, .category-pills::-webkit-scrollbar { display: none; }
+            .venue-btn, .cat-pill { flex-shrink: 0; white-space: nowrap; }
+            .venue-btn { padding: 6px 11px; font-size: 12px; }
         }
-        .mac-app-title { font-size: 14px; letter-spacing: 1px; color: var(--mac-text-primary); }
-        .search-input {
-            padding: 14px 40px 14px 42px;
-            font-size: 16px;
-            background-color: rgba(10, 132, 255, 0.08);
-            border: 2px solid #64d2ff;
-            box-shadow: 0 0 0 3px var(--mac-accent-glow), 0 0 16px rgba(100, 210, 255, 0.35);
-        }
-        .search-input::placeholder { color: #c7c7cc; }
-        .search-input:focus {
-            border-color: #ffffff;
-            background-color: rgba(10, 132, 255, 0.15);
-            box-shadow: 0 0 0 4px rgba(100, 210, 255, 0.45), 0 0 22px rgba(100, 210, 255, 0.5);
-        }
-        .search-icon { left: 14px; font-size: 16px; }
     </style>
 </head>
 <body>
 
 <div class="mac-nav">
-    <div class="mac-window-controls">
-        <div class="mac-dot dot-red"></div>
-        <div class="mac-dot dot-yellow"></div>
-        <div class="mac-dot dot-green"></div>
-        <span class="mac-app-title">北藝・視聽設備租賃查詢系統</span>
-    </div>
+    <div class="mac-nav-inner">
+        <div class="mac-top-bar">
+            <div class="mac-window-controls">
+                <div class="mac-dot dot-red"></div>
+                <div class="mac-dot dot-yellow"></div>
+                <div class="mac-dot dot-green"></div>
+                <span class="mac-app-title">北藝・視聽設備查詢系統</span>
+            </div>
 
-    <div class="search-box">
-        <span class="search-icon">🔍</span>
-        <input type="text" id="searchInput" class="search-input" placeholder="搜尋設備, 型號 (例: SM-58, M32, DI)" autocomplete="off">
-        <button id="clearBtn" class="clear-btn" onclick="clearSearch()">✕</button>
-    </div>
+            <div class="mode-switcher" role="tablist" aria-label="設備費用類別切換">
+                <button type="button" id="btnModePaid" class="mode-btn active-paid" onclick="switchMode('paid')">💰 收費租賃設備</button>
+                <button type="button" id="btnModeFree" class="mode-btn" onclick="switchMode('free')">🆓 場館免費提供</button>
+            </div>
+        </div>
 
-    <div class="stats-bar">
-        <span>設備清單 ・ 數量 ・ 租賃價格</span>
-        <span id="resultCount">載入中...</span>
+        <div class="search-row">
+            <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="searchInput" class="search-input" placeholder="搜尋設備、型號 (例: SM-58, M32, DI)" autocomplete="off">
+                <button type="button" id="clearBtn" class="clear-btn" onclick="clearSearch()" aria-label="清除搜尋">✕</button>
+            </div>
+        </div>
+
+        <!-- 免費模式專屬切換：廳院別 + 設備類別 -->
+        <div id="freeControls" class="free-controls">
+            <div class="venue-tabs" role="tablist" aria-label="廳院切換">
+                <button type="button" class="venue-btn active" data-venue="ST" onclick="switchVenue('ST')">ST 超級大劇院</button>
+                <button type="button" class="venue-btn" data-venue="GT" onclick="switchVenue('GT')">GT 大劇院</button>
+                <button type="button" class="venue-btn" data-venue="GP" onclick="switchVenue('GP')">GP 球劇場</button>
+                <button type="button" class="venue-btn" data-venue="BB" onclick="switchVenue('BB')">BB 藍盒子</button>
+                <button type="button" class="venue-btn" data-venue="ALL" onclick="switchVenue('ALL')">全部四館</button>
+            </div>
+            <div id="categoryPills" class="category-pills"></div>
+        </div>
+
+        <div class="stats-bar">
+            <span id="statsLabel">收費租賃清單 ・ 數量 ・ 定價</span>
+            <span id="resultCount">載入中...</span>
+        </div>
     </div>
 </div>
 
 <div class="app-container">
-    <div class="notice">💡 折扣：連續租用 2 場/天/時段以上，依定價 8 折；4 場/天/時段以上，依定價 7 折（依 2025.12.23 核定版）</div>
-    <div class="table-wrapper">
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th style="min-width: 220px;">設備名稱與型號</th>
-                    <th class="col-center" style="width: 70px;">GT</th>
-                    <th class="col-center" style="width: 70px;">GP</th>
-                    <th class="col-center" style="width: 70px;">BB</th>
-                    <th class="col-center" style="width: 100px;">計費單位</th>
-                    <th class="col-right" style="width: 110px;">定價 (NT$)</th>
-                    <th>規格與備註</th>
-                </tr>
-            </thead>
-            <tbody id="tableBody">
-                <!-- 動態注入整合後的資料列 -->
-            </tbody>
-        </table>
+    <!-- 收費模式容器 -->
+    <div id="paidView">
+        <div class="notice">
+            💡 折扣：連續租用 2 場/天/時段以上，依定價 8 折；4 場/天/時段以上，依定價 7 折（依 2025.12.23 核定版）<br>
+            🎭 ST 超級大劇院為 <strong>GT + BB 合併使用</strong>，該時段 GT 與 BB 不另開放，ST 專屬數量為 GT + BB 合計。
+        </div>
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="min-width: 220px;">設備名稱與型號</th>
+                        <th class="col-center" style="width: 72px; color: #ffb340;" title="GT + BB 合併使用">ST</th>
+                        <th class="col-center" style="width: 70px;">GT</th>
+                        <th class="col-center" style="width: 70px;">GP</th>
+                        <th class="col-center" style="width: 70px;">BB</th>
+                        <th class="col-center" style="width: 100px;">計費單位</th>
+                        <th class="col-right" style="width: 110px;">定價 (NT$)</th>
+                        <th>規格與備註</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 免費模式容器 -->
+    <div id="freeView" style="display: none;">
+        <div id="freeNotice" class="free-notice"></div>
+        <div id="freeSectionsContainer"></div>
     </div>
 </div>
 
 <script>
-// 全量原始視聽設備資料集
+// ==========================================
+// 1. 收費租賃設備資料集（依 2025.12.23 核定版）
+// ==========================================
 const equipmentData = [
     // --- 區塊一：各場館專屬設備 ---
     { name: "收音麥克風 SHURE SM-58 (GT)", venue: "大劇院 (GT)", qty: "5 支", unit: "1支/1天", price: "$200", remark: "經典動圈收音麥克風" },
@@ -370,7 +664,7 @@ const equipmentData = [
     { name: "樂團指揮用低延遲攝影機 CDOUBLES TWA-CE2425N4.2X (GP)", venue: "球劇場 (GP)", qty: "2 台", unit: "1台/1天", price: "$500", remark: "指揮監看專用攝影機" },
     { name: "樂團用低延遲 32吋 LED 監看螢幕 SAMSUNG UA32N4000AWZW (GT)", venue: "大劇院 (GT)", qty: "4 台", unit: "1台/1天", price: "$500", remark: "樂團監看螢幕" },
     { name: "樂團用低延遲 32吋 LED 監看螢幕 SAMSUNG UA32N4000AWZW (GP)", venue: "球劇場 (GP)", qty: "4 台", unit: "1台/1天", price: "$500", remark: "樂團監看螢幕" },
-    { name: "樂團用低延遲 43吋 LED 監看螢幕 SAMSUNG UA43TU8000WXZW (GT)", venue: "大劇院 (GT)", qty: "3 台", unit: "1台/1天", price: "$800", remark: "樂團監看螢幕" },
+    { name: "樂團用低延遲 43吋 LED 監看螢幕 SAMSUNG UA43TU8000WXZW (GT)", venue: "大劇院 (GT)", qty: "3 台", unit: "1台/1天", price: "$800", remark: "樂團監看螢幕（GT：其中 1 台已固定安裝於 6 樓觀眾席女兒牆外）" },
     { name: "樂團用低延遲 43吋 LED 監看螢幕 SAMSUNG UA43TU8000WXZW (GP)", venue: "球劇場 (GP)", qty: "3 台", unit: "1台/1天", price: "$800", remark: "樂團監看螢幕" },
 
     // --- 區塊二：三館及排練場共用設備 ---
@@ -417,28 +711,406 @@ const equipmentData = [
     { name: "CUE LIGHT ETC CueSystem", venue: "三館共用", qty: "3 套", unit: "1套/1天", price: "$2,000", remark: "12ch 桌上控制器 + 6組子機" }
 ];
 
-// 正則跳脫輔助
+// ==========================================
+// 2. 場館免費提供設備資料集（依 2026/11/10 更新版 PDF，已剔除收費項目）
+// ==========================================
+const freeEquipmentData = {
+    ST: {
+        label: "ST 超級大劇院",
+        notice: "顯示 <strong>ST 超級大劇院</strong>（2026/11/10 更新版，GT 大劇院 + BB 藍盒子打通合併使用）免費提供之視聽設備；需付費項目請切換至「收費租賃設備」。",
+        sections: [
+            {
+                categoryKey: "control",
+                title: "音響控制室設備 Audio Control Room",
+                items: [
+                    { no: 1, name: "數位混音控制器", model: "MIDAS HD-96", qty: "1", remark: "主要系統" },
+                    { no: 2, name: "音訊輸入輸出機箱", model: "MIDAS DL-153", qty: "1", remark: "主要系統" },
+                    { no: 3, name: "數位混音控制器", model: "MIDAS HD-96", qty: "1", remark: "備援系統" },
+                    { no: 4, name: "音訊輸入輸出機箱", model: "MIDAS DL-153", qty: "1", remark: "備援系統" },
+                    { no: 5, name: "多媒體數位混音控制器", model: "YAMAHA DM3", qty: "1", remark: "<span class='info-tag'>供團隊可移動使用</span>" },
+                    { no: 6, name: "控制室監聽揚聲器", model: "Dynaudio BM12-A", qty: "2", remark: "" },
+                    { no: 7, name: "CD/USB 播放機", model: "NUMARK MP103USB", qty: "1", remark: "" },
+                    { no: 8, name: "訊號隔離變壓器", model: "Behringer MS-8000", qty: "2", remark: "" }
+                ],
+                calloutType: "info",
+                callout: "🎛️ <strong>控台連接說明：</strong>數位混音器 Midas HD-96 為系統控台主備系統，團隊須自帶控台進入系統連接。"
+            },
+            {
+                categoryKey: "speaker",
+                title: "揚聲器系統 Loudspeaker System",
+                items: [
+                    { no: 1, name: "線性陣列左側主揚聲器", model: "K&F Sequenza 10N", qty: "12", remark: "Horizontal 77°｜795×303×491 mm｜34 kg" },
+                    { no: 2, name: "線性陣列中置主揚聲器", model: "K&F Sequenza 10N+10W", qty: "9", remark: "Horizontal 77°｜795×303×491 mm｜34 kg" },
+                    { no: 3, name: "線性陣列右側主揚聲器", model: "K&F Sequenza 10N", qty: "12", remark: "Horizontal 77°｜795×303×491 mm｜34 kg" },
+                    { no: 4, name: "線性陣列左側重低音揚聲器", model: "K&F Sequenza 10B", qty: "4", remark: "2*15\" omni｜807×470×991 mm｜62 kg" },
+                    { no: 5, name: "線性陣列右側重低音揚聲器", model: "K&F Sequenza 10B", qty: "4", remark: "2*15\" omni｜807×470×991 mm｜62 kg" },
+                    { no: 6, name: "左側音場輔助揚聲器 STALL-L", model: "K&F CA-1215-9", qty: "2", remark: "90°×50°｜434×680×412 mm｜36.4 kg" },
+                    { no: 7, name: "右側音場輔助揚聲器 STALL-R", model: "K&F CA-1215-9", qty: "2", remark: "90°×50°｜434×680×412 mm｜36.4 kg" },
+                    { no: 8, name: "5樓座下輔助揚聲器", model: "Meyer Sound MM-4XP", qty: "8", remark: "80°×80°｜103×103×145 mm｜1.9 kg" },
+                    { no: 9, name: "7樓延遲輔助揚聲器", model: "K&F Gravis 12N", qty: "8", remark: "65°×50°｜350×596×318 mm" }
+                ]
+            },
+            {
+                categoryKey: "monitor",
+                title: "舞台監聽系統 Stage Monitor System",
+                items: [
+                    { no: 1, name: "左舞台梯形吊架監聽揚聲器", model: "K&F Gravis 12N", qty: "3", remark: "65°×50°｜350×596×318 mm｜17.8 kg（可拆卸移動）" },
+                    { no: 2, name: "右舞台梯形吊架監聽揚聲器", model: "K&F Gravis 12N", qty: "3", remark: "65°×50°｜350×596×318 mm｜17.8 kg（可拆卸移動）" }
+                ]
+            },
+            {
+                categoryKey: "mic",
+                title: "麥克風 Microphone",
+                items: [
+                    { no: 1, name: "無線麥克風系統主機", model: "MIPRO ACT-747", qty: "1", remark: "<span class='info-tag'>供團隊可移動使用</span>" },
+                    { no: 2, name: "手握無線麥克風", model: "MIPRO ACT-7H", qty: "4", remark: "<span class='info-tag'>僅供團隊工作使用</span>" }
+                ]
+            },
+            {
+                categoryKey: "intercom",
+                title: "內部通訊系統 Intercom & backstage communication system",
+                items: [
+                    { no: 1, name: "雙迴路有線對講子機", model: "Clear-Com HBP-2X", qty: "26", remark: "<span class='warning-tag'>⚠ 因設備部分原件為環保材質，請勿在設備上黏貼膠帶，避免造成設備損壞</span>" },
+                    { no: 2, name: "單耳頭戴式耳機麥克風", model: "Clear-Com CC-300", qty: "26", remark: "" },
+                    { no: 3, name: "無線對講子機(含耳麥)", model: "Clear-Com FS II-BP19-X4-EU + CC-300", qty: "12", remark: "" }
+                ]
+            },
+            {
+                categoryKey: "cable",
+                title: "線材與腳架相關設備 Cable & Stand related equipment",
+                items: [
+                    { no: 1, name: "譜架", model: "K&M 11965-000-55-black", qty: "60", remark: "" },
+                    { no: 2, name: "譜架燈", model: "K&M 12295-018-55-black", qty: "65", remark: "" },
+                    { no: 3, name: "樂器托盤", model: "K&M 12218-000-55-black", qty: "60", remark: "" },
+                    { no: 4, name: "指揮用譜架", model: "K&M 12338-000-55-BLACK", qty: "2", remark: "" },
+                    { no: 5, name: "兩節斜桿式麥克風架", model: "吉南 K308B", qty: "16", remark: "" },
+                    { no: 6, name: "立式長斜架", model: "K&M 25200-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 7, name: "立式短斜架", model: "K&M 25900-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 8, name: "立式圓盤斜架", model: "K&M 26145-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 9, name: "立式圓盤短斜架", model: "K&M 25960-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 10, name: "方形底盤氣壓式喇叭架", model: "SoundKing SB315", qty: "8", remark: "" },
+                    { no: 11, name: "手搖式喇叭三腳立架", model: "ST168B", qty: "8", remark: "" },
+                    { no: 12, name: "麥克風訊號線", model: "5M", qty: "10", remark: "" },
+                    { no: 13, name: "麥克風訊號線", model: "10M", qty: "10", remark: "" },
+                    { no: 14, name: "麥克風訊號線", model: "20M", qty: "10", remark: "" },
+                    { no: 15, name: "喇叭線 4P-Speakon", model: "5M", qty: "5", remark: "" },
+                    { no: 16, name: "喇叭線 4P-Speakon", model: "10M", qty: "5", remark: "" },
+                    { no: 17, name: "喇叭線 4P-Speakon", model: "20M", qty: "10", remark: "" },
+                    { no: 18, name: "3mm/3C 動力線", model: "5M", qty: "5", remark: "" },
+                    { no: 19, name: "3mm/3C 動力線", model: "15M", qty: "5", remark: "" },
+                    { no: 20, name: "排插", model: "—", qty: "5", remark: "" }
+                ]
+            }
+        ]
+    },
+    GT: {
+        label: "GT 大劇院",
+        notice: "顯示 <strong>GT 大劇院</strong>（2026/11/10 更新版）場館隨租借免費提供之視聽設備；需付費項目請切換至「收費租賃設備」。",
+        sections: [
+            {
+                categoryKey: "control",
+                title: "音響控制室設備 Audio Control Room",
+                items: [
+                    { no: 1, name: "數位混音控制器", model: "MIDAS HD-96", qty: "1", remark: "主要系統" },
+                    { no: 2, name: "音訊輸入輸出機箱", model: "MIDAS DL-153", qty: "1", remark: "主要系統" },
+                    { no: 3, name: "數位混音控制器", model: "MIDAS HD-96", qty: "1", remark: "備援系統" },
+                    { no: 4, name: "音訊輸入輸出機箱", model: "MIDAS DL-153", qty: "1", remark: "備援系統" },
+                    { no: 5, name: "多媒體數位混音控制器", model: "YAMAHA DM3", qty: "1", remark: "<span class='info-tag'>供團隊可移動使用</span>" },
+                    { no: 6, name: "控制室監聽揚聲器", model: "Dynaudio BM12-A", qty: "2", remark: "" },
+                    { no: 7, name: "CD/USB 播放機", model: "NUMARK MP103USB", qty: "1", remark: "" },
+                    { no: 8, name: "訊號隔離變壓器", model: "Behringer MS-8000", qty: "2", remark: "" }
+                ],
+                calloutType: "info",
+                callout: "🎛️ <strong>控台連接說明：</strong>數位混音器 Midas HD-96 為系統控台主備系統，團隊須自帶控台進入系統連接。"
+            },
+            {
+                categoryKey: "speaker",
+                title: "揚聲器系統 Loudspeaker System",
+                items: [
+                    { no: 1, name: "線性陣列左側主揚聲器", model: "K&F Sequenza 10N", qty: "12", remark: "Horizontal 77°｜795×303×491 mm｜34 kg" },
+                    { no: 2, name: "線性陣列中置主揚聲器", model: "K&F Sequenza 10N+10W", qty: "9", remark: "Horizontal 77°｜795×303×491 mm｜34 kg" },
+                    { no: 3, name: "線性陣列右側主揚聲器", model: "K&F Sequenza 10N", qty: "12", remark: "Horizontal 77°｜795×303×491 mm｜34 kg" },
+                    { no: 4, name: "線性陣列左側重低音揚聲器", model: "K&F Sequenza 10B", qty: "4", remark: "2*15\" omni｜807×470×991 mm｜62 kg" },
+                    { no: 5, name: "線性陣列右側重低音揚聲器", model: "K&F Sequenza 10B", qty: "4", remark: "2*15\" omni｜807×470×991 mm｜62 kg" },
+                    { no: 6, name: "左側音場輔助揚聲器 STALL-L", model: "K&F CA-1215-9", qty: "2", remark: "90°×50°｜434×680×412 mm｜36.4 kg" },
+                    { no: 7, name: "右側音場輔助揚聲器 STALL-R", model: "K&F CA-1215-9", qty: "2", remark: "90°×50°｜434×680×412 mm｜36.4 kg" },
+                    { no: 8, name: "5樓座下輔助揚聲器", model: "Meyer Sound MM-4XP", qty: "8", remark: "80°×80°｜103×103×145 mm｜1.9 kg" },
+                    { no: 9, name: "7樓延遲輔助揚聲器", model: "K&F Gravis 12N", qty: "8", remark: "65°×50°｜350×596×318 mm" }
+                ]
+            },
+            {
+                categoryKey: "monitor",
+                title: "舞台監聽系統 Stage Monitor System",
+                items: [
+                    { no: 1, name: "左舞台梯形吊架監聽揚聲器", model: "K&F Gravis 12N", qty: "3", remark: "65°×50°｜350×596×318 mm｜17.8 kg（可拆卸移動）" },
+                    { no: 2, name: "右舞台梯形吊架監聽揚聲器", model: "K&F Gravis 12N", qty: "3", remark: "65°×50°｜350×596×318 mm｜17.8 kg（可拆卸移動）" }
+                ]
+            },
+            {
+                categoryKey: "mic",
+                title: "麥克風 Microphone",
+                items: [
+                    { no: 1, name: "無線麥克風系統主機", model: "MIPRO ACT-747", qty: "1", remark: "<span class='info-tag'>供團隊可移動使用</span>" },
+                    { no: 2, name: "手握無線麥克風", model: "MIPRO ACT-7H", qty: "4", remark: "<span class='info-tag'>僅供團隊工作使用</span>" }
+                ]
+            },
+            {
+                categoryKey: "intercom",
+                title: "內部通訊系統 Intercom & backstage communication system",
+                items: [
+                    { no: 1, name: "雙迴路有線對講子機", model: "Clear-Com HBP-2X", qty: "16", remark: "<span class='warning-tag'>⚠ 因設備部分原件為環保材質，請勿在設備上黏貼膠帶，避免造成設備損壞</span>" },
+                    { no: 2, name: "單耳頭戴式耳機麥克風", model: "Clear-Com CC-300", qty: "16", remark: "" },
+                    { no: 3, name: "無線對講子機(含耳麥)", model: "Clear-Com FS II-BP19-X4-EU + CC-300", qty: "6", remark: "" }
+                ]
+            },
+            {
+                categoryKey: "cable",
+                title: "線材與腳架相關設備 Cable & Stand related equipment",
+                items: [
+                    { no: 1, name: "譜架", model: "K&M 11965-000-55-black", qty: "60", remark: "" },
+                    { no: 2, name: "譜架燈", model: "K&M 12295-018-55-black", qty: "65", remark: "" },
+                    { no: 3, name: "樂器托盤", model: "K&M 12218-000-55-black", qty: "60", remark: "" },
+                    { no: 4, name: "指揮用譜架", model: "K&M 12338-000-55-BLACK", qty: "2", remark: "" },
+                    { no: 5, name: "兩節斜桿式麥克風架", model: "吉南 K308B", qty: "16", remark: "" },
+                    { no: 6, name: "立式長斜架", model: "K&M 25200-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 7, name: "立式短斜架", model: "K&M 25900-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 8, name: "立式圓盤斜架", model: "K&M 26145-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 9, name: "立式圓盤短斜架", model: "K&M 25960-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 10, name: "方形底盤氣壓式喇叭架", model: "SoundKing SB315", qty: "8", remark: "" },
+                    { no: 11, name: "手搖式喇叭三腳立架", model: "ST168B", qty: "8", remark: "" },
+                    { no: 12, name: "麥克風訊號線", model: "5M", qty: "10", remark: "" },
+                    { no: 13, name: "麥克風訊號線", model: "10M", qty: "10", remark: "" },
+                    { no: 14, name: "麥克風訊號線", model: "20M", qty: "10", remark: "" },
+                    { no: 15, name: "喇叭線 4P-Speakon", model: "5M", qty: "5", remark: "" },
+                    { no: 16, name: "喇叭線 4P-Speakon", model: "10M", qty: "5", remark: "" },
+                    { no: 17, name: "喇叭線 4P-Speakon", model: "20M", qty: "10", remark: "" },
+                    { no: 18, name: "3mm/3C 動力線", model: "5M", qty: "5", remark: "" },
+                    { no: 19, name: "3mm/3C 動力線", model: "15M", qty: "5", remark: "" },
+                    { no: 20, name: "排插", model: "—", qty: "5", remark: "" }
+                ]
+            }
+        ]
+    },
+    GP: {
+        label: "GP 球劇場",
+        notice: "顯示 <strong>GP 球劇場</strong>（2026/11/10 更新版）場館隨租借免費提供之視聽設備；需付費項目請切換至「收費租賃設備」。",
+        sections: [
+            {
+                categoryKey: "control",
+                title: "音響控制室設備 Audio Control Room",
+                items: [
+                    { no: 1, name: "數位混音控制器", model: "AVID VENUE S6L 24D", qty: "1", remark: "主要系統" },
+                    { no: 2, name: "音訊輸入輸出機箱", model: "AVID VENUE STAGE 32", qty: "1", remark: "主要系統" },
+                    { no: 3, name: "數位混音控制器", model: "AVID VENUE S6L 16C", qty: "1", remark: "備援系統" },
+                    { no: 4, name: "音訊輸入輸出機箱", model: "AVID VENUE STAGE 32", qty: "1", remark: "備援系統" },
+                    { no: 5, name: "多媒體數位混音控制器", model: "YAMAHA DM3", qty: "1", remark: "<span class='info-tag'>供團隊可移動使用</span>" },
+                    { no: 6, name: "CD/USB 播放機", model: "NUMARK MP103USB", qty: "1", remark: "" },
+                    { no: 7, name: "訊號隔離變壓器", model: "Behringer MS-8000", qty: "2", remark: "" }
+                ],
+                calloutType: "info",
+                callout: "🎛️ <strong>控台連接說明：</strong>數位混音器 AVID VENUE 為系統控台主備系統，團隊須自帶控台進入系統連接。"
+            },
+            {
+                categoryKey: "speaker",
+                title: "揚聲器系統 Loudspeaker System",
+                items: [
+                    { no: 1, name: "線性陣列左側主揚聲器", model: "MEYER SOUND LINA", qty: "13", remark: "Horizontal 100°" },
+                    { no: 2, name: "線性陣列中置主揚聲器", model: "MEYER SOUND LINA", qty: "13", remark: "Horizontal 100°" },
+                    { no: 3, name: "線性陣列右側主揚聲器", model: "MEYER SOUND LINA", qty: "13", remark: "Horizontal 100°" },
+                    { no: 4, name: "主動式重低音揚聲器", model: "MEYER SOUND 900LFC", qty: "6", remark: "" },
+                    { no: 5, name: "左側音場輔助揚聲器", model: "MEYER SOUND X-40", qty: "1", remark: "110°×50°" },
+                    { no: 6, name: "右側音場輔助揚聲器", model: "MEYER SOUND X-40", qty: "1", remark: "110°×50°" },
+                    { no: 7, name: "台唇音場輔助揚聲器", model: "MEYER SOUND MM-4XP", qty: "9", remark: "80°×80°" },
+                    { no: 8, name: "左側環繞揚聲器", model: "MEYER SOUND X-20", qty: "3", remark: "110°×50°" },
+                    { no: 9, name: "右側環繞揚聲器", model: "MEYER SOUND X-20", qty: "3", remark: "110°×50°" },
+                    { no: 10, name: "左後側環繞揚聲器", model: "MEYER SOUND X-20", qty: "4", remark: "110°×50°" },
+                    { no: 11, name: "右後側環繞揚聲器", model: "MEYER SOUND X-20", qty: "4", remark: "110°×50°" },
+                    { no: 12, name: "包廂輔助揚聲器", model: "MEYER SOUND MM-4XP", qty: "4", remark: "80°×80°，每包廂 4 支" },
+                    { no: 13, name: "音頻處理器", model: "Meyer Sound Galaxy 816", qty: "7", remark: "" }
+                ]
+            },
+            {
+                categoryKey: "monitor",
+                title: "舞台監聽系統 Stage Monitor System",
+                items: [
+                    { no: 1, name: "左舞台空橋監聽揚聲器", model: "K&F CA-1215-9", qty: "3", remark: "90°×50°｜434×680×412 mm｜36.4 kg" },
+                    { no: 2, name: "右舞台空橋監聽揚聲器", model: "K&F CA-1215-9", qty: "3", remark: "90°×50°｜434×680×412 mm｜36.4 kg" }
+                ]
+            },
+            {
+                categoryKey: "mic",
+                title: "麥克風 Microphone",
+                items: [
+                    { no: 1, name: "無線麥克風系統主機", model: "MIPRO ACT-747", qty: "1", remark: "<span class='info-tag'>供團隊可移動使用</span>" },
+                    { no: 2, name: "手握無線麥克風", model: "MIPRO ACT-7H", qty: "4", remark: "<span class='info-tag'>僅供團隊工作使用</span>" }
+                ]
+            },
+            {
+                categoryKey: "intercom",
+                title: "內部通訊系統 Intercom & backstage communication system",
+                items: [
+                    { no: 1, name: "雙迴路有線對講子機", model: "Clear-Com HBP-2X", qty: "12", remark: "<span class='warning-tag'>⚠ 因設備部分原件為環保材質，請勿在設備上黏貼膠帶，避免造成設備損壞</span>" },
+                    { no: 2, name: "單耳頭戴式耳機麥克風", model: "Clear-Com CC-300", qty: "12", remark: "" },
+                    { no: 3, name: "無線對講子機(含耳麥)", model: "Clear-Com FS II-BP19-X4-EU + CC-300", qty: "6", remark: "" }
+                ]
+            },
+            {
+                categoryKey: "cable",
+                title: "線材與腳架相關設備 Cable & Stand related equipment",
+                items: [
+                    { no: 1, name: "兩節斜桿式麥克風架", model: "吉南 K308B", qty: "10", remark: "" },
+                    { no: 2, name: "立式長斜架", model: "K&M 25200-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 3, name: "立式短斜架", model: "K&M 25900-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 4, name: "立式圓盤斜架", model: "K&M 26145-300-55", qty: "4", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 5, name: "立式圓盤短斜架", model: "K&M 25960-300-55", qty: "4", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 6, name: "方形底盤氣壓式喇叭架", model: "SoundKing SB315", qty: "6", remark: "" },
+                    { no: 7, name: "手搖式喇叭三腳立架", model: "ST168B", qty: "8", remark: "" },
+                    { no: 8, name: "麥克風訊號線", model: "5M", qty: "10", remark: "" },
+                    { no: 9, name: "麥克風訊號線", model: "10M", qty: "10", remark: "" },
+                    { no: 10, name: "麥克風訊號線", model: "20M", qty: "10", remark: "" },
+                    { no: 11, name: "喇叭線 4P-Speakon", model: "5M", qty: "5", remark: "" },
+                    { no: 12, name: "喇叭線 4P-Speakon", model: "10M", qty: "5", remark: "" },
+                    { no: 13, name: "喇叭線 4P-Speakon", model: "20M", qty: "10", remark: "" },
+                    { no: 14, name: "3mm/3C 動力線", model: "5M", qty: "5", remark: "" },
+                    { no: 15, name: "3mm/3C 動力線", model: "15M", qty: "5", remark: "" },
+                    { no: 16, name: "排插", model: "—", qty: "5", remark: "" }
+                ]
+            }
+        ]
+    },
+    BB: {
+        label: "BB 藍盒子",
+        notice: "顯示 <strong>BB 藍盒子</strong>（2026/11/10 更新版）場館隨租借免費提供之視聽設備；需付費項目請切換至「收費租賃設備」。",
+        sections: [
+            {
+                categoryKey: "control",
+                title: "音響控制室設備 Audio Control Room",
+                items: [
+                    { no: 1, name: "數位混音控制器", model: "YAMAHA QL-1", qty: "1", remark: "主要系統" },
+                    { no: 2, name: "數位混音控制器", model: "YAMAHA QL-1", qty: "1", remark: "備援系統" },
+                    { no: 3, name: "多媒體數位混音控制器", model: "YAMAHA DM3", qty: "1", remark: "<span class='info-tag'>供團隊可移動使用</span>" },
+                    { no: 4, name: "CD/USB 播放機", model: "NUMARK MP103USB", qty: "1", remark: "" },
+                    { no: 5, name: "訊號隔離變壓器", model: "Behringer MS-8000", qty: "2", remark: "12ch 輸入" }
+                ],
+                calloutType: "info",
+                callout: "🎛️ <strong>控台連接說明：</strong>數位混音器 YAMAHA QL-1 為系統控台主備系統，團隊須自帶控台進入系統連接。"
+            },
+            {
+                categoryKey: "speaker",
+                title: "揚聲器系統 Loudspeaker System A",
+                items: [
+                    { no: 1, name: "點聲源主揚聲器", model: "K&F CA-1215-9 含吊架", qty: "10", remark: "90°×50°｜434×680×412 mm｜36.4 kg" },
+                    { no: 2, name: "重低音揚聲器", model: "K&F Sequenza 10B", qty: "4", remark: "2*15\" Omnidirectional" }
+                ],
+                callout: "📌 <strong>系統 A 使用說明：</strong>擴大機為 K&F 80:4 三台，共可提供輸出通道為 12 路；使用時團隊須自行安裝、拆卸與配線，迴路配置由館方人員協助，揚聲器使用前後皆會測試無誤後點交團隊使用。"
+            },
+            {
+                categoryKey: "speaker",
+                title: "揚聲器系統 Loudspeaker System B",
+                items: [
+                    { no: 1, name: "線陣列主動式揚聲器", model: "SE AUDIOTECHNIK M-F3A PRO", qty: "16", remark: "120°×16°" },
+                    { no: 2, name: "主動式低音揚聲器", model: "SE AUDIOTECHNIK S12 PRO", qty: "6", remark: "1*12\" omnidirectional" },
+                    { no: 3, name: "喇叭支撐底板", model: "SE AUDIOTECHNIK M-F3A SFI S12", qty: "4", remark: "" },
+                    { no: 4, name: "喇叭支撐托盤(含立桿)", model: "SE AUDIOTECHNIK M-F3A UB+SPS 20", qty: "8", remark: "" },
+                    { no: 5, name: "喇叭飛行懸吊架", model: "SE AUDIOTECHNIK M-F3A BF", qty: "8", remark: "" },
+                    { no: 6, name: "專用訊號線 XLR", model: "1M×11、2M×6、5M×4、10M×5、20M×1、4ch 14M×1", qty: "1 組", remark: "" },
+                    { no: 7, name: "專用電源動力線", model: "5M×2、15M×3、25M×1", qty: "1 組", remark: "" },
+                    { no: 8, name: "專用電源線 Powercon", model: "0.6M×22、2M×6、3M 轉 H 公×22", qty: "1 組", remark: "" }
+                ],
+                callout: "📌 <strong>系統 B 使用須知：</strong><br>1. 團隊可自行設計位置及使用方式，於技術協調會時提出，由館方技術人員評估是否可行。<br>2. 團隊須自行安裝、拆卸與配線，架設時由館方人員協助，揚聲器使用前後都將測試無誤後點交團隊使用。<br>3. 線材數量如列表，若有不足請團隊自行準備。<br>4. SE AUDIOTECHNIK 揚聲器系統相關資訊：<a href='https://se-audiotechnik.de/?lang=en' target='_blank' rel='noopener noreferrer'>SE AUDIOTECHNIK 官方網站</a>"
+            },
+            {
+                categoryKey: "mic",
+                title: "麥克風 Microphone",
+                items: [
+                    { no: 1, name: "無線麥克風系統主機", model: "MIPRO ACT-747", qty: "1", remark: "<span class='info-tag'>供團隊可移動使用</span>" },
+                    { no: 2, name: "手握無線麥克風", model: "MIPRO ACT-7H", qty: "4", remark: "<span class='info-tag'>僅供團隊工作使用</span>" }
+                ]
+            },
+            {
+                categoryKey: "intercom",
+                title: "內部通訊系統 Intercom & backstage communication system",
+                items: [
+                    { no: 1, name: "雙迴路有線對講子機", model: "Clear-Com HBP-2X", qty: "10", remark: "<span class='warning-tag'>⚠ 因設備部分原件為環保材質，請勿在設備上黏貼膠帶，避免造成設備損壞</span>" },
+                    { no: 2, name: "單耳頭戴式耳機麥克風", model: "Clear-Com CC-300", qty: "10", remark: "" },
+                    { no: 3, name: "無線對講子機(含耳麥)", model: "Clear-Com FS II-BP19-X4-EU + CC-300", qty: "6", remark: "" }
+                ]
+            },
+            {
+                categoryKey: "cable",
+                title: "線材與腳架相關設備 Cable & Stand related equipment",
+                items: [
+                    { no: 1, name: "兩節斜桿式麥克風架", model: "吉南 K308B", qty: "10", remark: "" },
+                    { no: 2, name: "立式長斜架", model: "K&M 25200-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 3, name: "立式短斜架", model: "K&M 25900-300-55", qty: "10", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 4, name: "立式圓盤斜架", model: "K&M 26145-300-55", qty: "4", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 5, name: "立式圓盤短斜架", model: "K&M 25960-300-55", qty: "4", remark: "<span class='warning-tag'>需自備 3/8 轉 5/8 螺牙轉接頭</span>" },
+                    { no: 6, name: "方形底盤氣壓式喇叭架", model: "SoundKing SB315", qty: "6", remark: "" },
+                    { no: 7, name: "手搖式喇叭三腳立架", model: "ST168B", qty: "8", remark: "" },
+                    { no: 8, name: "麥克風訊號線", model: "5M", qty: "10", remark: "" },
+                    { no: 9, name: "麥克風訊號線", model: "10M", qty: "10", remark: "" },
+                    { no: 10, name: "麥克風訊號線", model: "20M", qty: "10", remark: "" },
+                    { no: 11, name: "喇叭線 4P-Speakon(灰)", model: "5M", qty: "4", remark: "" },
+                    { no: 12, name: "喇叭線 4P-Speakon(灰)", model: "20M", qty: "9", remark: "" },
+                    { no: 13, name: "喇叭線 4P-Speakon(灰)", model: "25M", qty: "7", remark: "" },
+                    { no: 14, name: "3mm/3C 動力線", model: "5M", qty: "5", remark: "" },
+                    { no: 15, name: "3mm/3C 動力線", model: "15M", qty: "5", remark: "" },
+                    { no: 16, name: "排插", model: "—", qty: "4", remark: "" }
+                ]
+            }
+        ]
+    }
+};
+
+const freeCategoryDefs = [
+    { key: "all", label: "全部類別" },
+    { key: "control", label: "音響控制室" },
+    { key: "speaker", label: "揚聲器系統" },
+    { key: "monitor", label: "舞台監聽" },
+    { key: "mic", label: "麥克風" },
+    { key: "intercom", label: "內部通訊" },
+    { key: "cable", label: "線材與腳架" }
+];
+
+// ==========================================
+// 3. 狀態管理與搜尋邏輯
+// ==========================================
+let currentMode = 'paid';      // 'paid' | 'free'
+let currentVenue = 'ST';       // 'ST' | 'GT' | 'GP' | 'BB' | 'ALL'
+let currentCategory = 'all';   // 'all' | 'control' | 'speaker' | 'monitor' | 'mic' | 'intercom' | 'cable'
+
 function escapeRegExp(string) {
     return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// 移除空格、底線、連字號以進行型號容錯比對
 function normalizeModelText(text) {
     if (!text) return '';
     return text.toLowerCase().replace(/[\s\-_/\\()（）.,:;+]/g, '');
 }
 
-// 動態資料彙整演算法：將各場館獨立紀錄合併為同一筆
+function stripTags(t) {
+    return String(t || '').replace(/<[^>]+>/g, '');
+}
+
+// 解析數量字串以計算 ST = GT + BB
+function parseQty(val) {
+    if (!val || val === '—') return { num: 0, unit: '' };
+    const m = String(val).trim().match(/^(\d+)\s*(.*)$/);
+    if (!m) return { num: 0, unit: '' };
+    return { num: parseInt(m[1], 10), unit: m[2].trim() };
+}
+
+// 動態資料彙整演算法（收費模式）：將各場館獨立紀錄合併為同一筆並計算 ST = GT + BB
 function groupEquipmentData(items) {
     const map = new Map();
 
     items.forEach(item => {
-        // 去除器材名稱後方的 (GT), (GP), (BB) 標記作為分組 Key
         const cleanName = item.name.replace(/\s*\((GT|GP|BB)\)\s*$/, '').trim();
 
         if (!map.has(cleanName)) {
             map.set(cleanName, {
                 name: cleanName,
+                st: '—',
                 gt: '—',
                 gp: '—',
                 bb: '—',
@@ -454,7 +1126,6 @@ function groupEquipmentData(items) {
         const record = map.get(cleanName);
         record.venueText += ' ' + item.venue;
 
-        // 依據場館塞入對應欄位
         if (item.venue.includes('GT') || item.venue.includes('大劇院')) {
             record.gt = item.qty;
         } else if (item.venue.includes('GP') || item.venue.includes('球劇場')) {
@@ -462,21 +1133,29 @@ function groupEquipmentData(items) {
         } else if (item.venue.includes('BB') || item.venue.includes('藍盒子')) {
             record.bb = item.qty;
         } else {
-            // 三館共用或共用設備
             record.shared = item.qty;
             record.sharedLabel = item.venue;
+        }
+    });
+
+    // 計算專屬設備的 ST = GT + BB
+    map.forEach(record => {
+        if (!record.shared) {
+            const g = parseQty(record.gt);
+            const b = parseQty(record.bb);
+            const total = g.num + b.num;
+            const unitLabel = g.unit || b.unit;
+            record.st = total > 0 ? (unitLabel ? `${total} ${unitLabel}` : `${total}`) : '—';
         }
     });
 
     return Array.from(map.values());
 }
 
-// 單一詞彙比對邏輯 (含極短詞邊界保護)
 function matchSingleToken(token, textToSearch, normalizedTarget) {
     const rawToken = token.trim();
     if (!rawToken) return true;
 
-    // 極短詞邊界保護 (<= 2 字元，例如 DI)
     if (/^[a-zA-Z0-9]{1,2}$/i.test(rawToken)) {
         const regex = new RegExp(`(?<![a-zA-Z0-9])${escapeRegExp(rawToken)}(?![a-zA-Z0-9])`, 'i');
         return regex.test(textToSearch);
@@ -490,48 +1169,119 @@ function matchSingleToken(token, textToSearch, normalizedTarget) {
     return normToken.length > 0 && normalizedTarget.includes(normToken);
 }
 
-function stripTags(t) { return String(t).replace(/<[^>]+>/g, ''); }
+function matchesQuery(rawQuery, textToSearch) {
+    if (!rawQuery) return true;
+    const tokens = rawQuery.split(/\s+/).filter(t => t.length > 0);
+    const normalizedTarget = normalizeModelText(textToSearch);
+
+    if (tokens.length === 1 && /^[a-zA-Z0-9]{1,2}$/i.test(tokens[0])) {
+        return matchSingleToken(tokens[0], textToSearch, normalizedTarget);
+    }
+
+    const fullNormalizedQuery = normalizeModelText(rawQuery);
+    if (fullNormalizedQuery.length > 2 && normalizedTarget.includes(fullNormalizedQuery)) {
+        return true;
+    }
+
+    return tokens.every(token => matchSingleToken(token, textToSearch, normalizedTarget));
+}
+
 const groupedAll = groupEquipmentData(equipmentData);
 
-// 搜尋演算法
+// ==========================================
+// 4. 模式、廳院、類別切換與渲染
+// ==========================================
+function switchMode(mode) {
+    currentMode = mode;
+    const btnPaid = document.getElementById('btnModePaid');
+    const btnFree = document.getElementById('btnModeFree');
+    const freeControls = document.getElementById('freeControls');
+    const paidView = document.getElementById('paidView');
+    const freeView = document.getElementById('freeView');
+    const searchInput = document.getElementById('searchInput');
+    const statsLabel = document.getElementById('statsLabel');
+
+    if (mode === 'paid') {
+        btnPaid.className = 'mode-btn active-paid';
+        btnFree.className = 'mode-btn';
+        freeControls.classList.remove('visible');
+        paidView.style.display = 'block';
+        freeView.style.display = 'none';
+        searchInput.classList.remove('free-focus');
+        searchInput.placeholder = '搜尋收費設備、型號 (例: SM-58, M32, DI)';
+        statsLabel.textContent = '收費租賃清單 ・ 數量 ・ 定價';
+    } else {
+        btnPaid.className = 'mode-btn';
+        btnFree.className = 'mode-btn active-free';
+        freeControls.classList.add('visible');
+        paidView.style.display = 'none';
+        freeView.style.display = 'block';
+        searchInput.classList.add('free-focus');
+        searchInput.placeholder = '搜尋免費設備、型號 (例: HD-96, DM3, S6L, QL-1, Clear-Com)';
+        statsLabel.textContent = '場館免費提供清單 ・ 規格 ・ 注意事項';
+        renderCategoryPills();
+    }
+
+    performSearch();
+}
+
+function switchVenue(venue) {
+    currentVenue = venue;
+    document.querySelectorAll('.venue-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.venue === venue);
+    });
+    currentCategory = 'all';
+    renderCategoryPills();
+    performSearch();
+}
+
+function switchCategory(catKey) {
+    currentCategory = catKey;
+    renderCategoryPills();
+    performSearch();
+}
+
+function renderCategoryPills() {
+    const container = document.getElementById('categoryPills');
+    const venueKeys = currentVenue === 'ALL' ? ['ST', 'GT', 'GP', 'BB'] : [currentVenue];
+    const availableCats = new Set();
+    venueKeys.forEach(vk => {
+        freeEquipmentData[vk].sections.forEach(sec => availableCats.add(sec.categoryKey));
+    });
+
+    container.innerHTML = freeCategoryDefs
+        .filter(def => def.key === 'all' || availableCats.has(def.key))
+        .map(def => `
+            <button type="button" class="cat-pill ${currentCategory === def.key ? 'active' : ''}" onclick="switchCategory('${def.key}')">
+                ${def.label}
+            </button>
+        `).join('');
+}
+
 function performSearch() {
     const searchInput = document.getElementById('searchInput');
     const rawQuery = searchInput.value.trim();
     const clearBtn = document.getElementById('clearBtn');
-    
+
     clearBtn.style.display = rawQuery.length > 0 ? 'flex' : 'none';
 
-    if (!rawQuery) {
-        renderTable(groupedAll);
-        return;
+    if (currentMode === 'paid') {
+        if (!rawQuery) {
+            renderPaidTable(groupedAll);
+            return;
+        }
+        const filtered = groupedAll.filter(item => {
+            const stText = item.st !== '—' ? 'ST 超級大劇院' : '';
+            const textToSearch = `${item.name} ${item.venueText} ${stText} ${stripTags(item.remark)}`;
+            return matchesQuery(rawQuery, textToSearch);
+        });
+        renderPaidTable(filtered);
+    } else {
+        renderFreeSections(rawQuery);
     }
-
-    const tokens = rawQuery.split(/\s+/).filter(t => t.length > 0);
-
-    const filtered = groupedAll.filter(item => {
-        const textToSearch = `${item.name} ${item.venueText} ${stripTags(item.remark)}`;
-        const normalizedTarget = normalizeModelText(textToSearch);
-
-        // 單詞為極短縮寫 (如 DI)
-        if (tokens.length === 1 && /^[a-zA-Z0-9]{1,2}$/i.test(tokens[0])) {
-            return matchSingleToken(tokens[0], textToSearch, normalizedTarget);
-        }
-
-        // 型號容錯 (如 "SM 58", "M32 R")
-        const fullNormalizedQuery = normalizeModelText(rawQuery);
-        if (fullNormalizedQuery.length > 2 && normalizedTarget.includes(fullNormalizedQuery)) {
-            return true;
-        }
-
-        // 多條件交集比對
-        return tokens.every(token => matchSingleToken(token, textToSearch, normalizedTarget));
-    });
-
-    renderTable(filtered);
 }
 
-// 渲染表格內容
-function renderTable(groupedData) {
+function renderPaidTable(groupedData) {
     const tbody = document.getElementById('tableBody');
     const resultCount = document.getElementById('resultCount');
 
@@ -540,10 +1290,10 @@ function renderTable(groupedData) {
     if (groupedData.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" class="no-result">
+                <td colspan="8" class="no-result">
                     <div class="no-result-icon">💻</div>
-                    <div style="font-size: 15px; font-weight: 500;">未找到符合的設備</div>
-                    <div style="font-size: 12px; margin-top: 6px; opacity: 0.6;">請嘗試搜尋其他型號或關鍵字</div>
+                    <div style="font-size: 15px; font-weight: 500;">未找到符合的收費設備</div>
+                    <div style="font-size: 12px; margin-top: 6px; opacity: 0.6;">請嘗試搜尋其他型號，或切換至「場館免費提供」查詢</div>
                 </td>
             </tr>
         `;
@@ -554,20 +1304,19 @@ function renderTable(groupedData) {
         let venueCells = '';
 
         if (item.shared) {
-            // 三館共用設備跨欄展示
             venueCells = `
-                <td colspan="3" class="col-center">
+                <td colspan="4" class="col-center">
                     <span class="shared-tag">${item.sharedLabel}</span><br>
                     <span class="qty-val">${item.shared}</span>
                 </td>
             `;
         } else {
-            // 分館獨立展示 GT, GP, BB
-            const renderQty = (val) => val === '—' 
-                ? `<span class="empty-dash">—</span>` 
-                : `<span class="qty-val">${val}</span>`;
+            const renderQty = (val, isSt = false) => val === '—'
+                ? `<span class="empty-dash">—</span>`
+                : `<span class="${isSt ? 'st-val' : 'qty-val'}">${val}</span>`;
 
             venueCells = `
+                <td class="col-center">${renderQty(item.st, true)}</td>
                 <td class="col-center">${renderQty(item.gt)}</td>
                 <td class="col-center">${renderQty(item.gp)}</td>
                 <td class="col-center">${renderQty(item.bb)}</td>
@@ -586,7 +1335,99 @@ function renderTable(groupedData) {
     }).join('');
 }
 
-// 清除按鈕
+function renderFreeSections(rawQuery) {
+    const container = document.getElementById('freeSectionsContainer');
+    const noticeEl = document.getElementById('freeNotice');
+    const resultCount = document.getElementById('resultCount');
+
+    const venueKeys = currentVenue === 'ALL' ? ['ST', 'GT', 'GP', 'BB'] : [currentVenue];
+
+    if (currentVenue === 'ALL') {
+        noticeEl.innerHTML = '顯示 <strong>全部四館（ST 超級大劇院、GT 大劇院、GP 球劇場、BB 藍盒子）</strong>（2026/11/10 更新版）免費提供之視聽設備；需付費項目請切換至「收費租賃設備」。';
+    } else {
+        noticeEl.innerHTML = freeEquipmentData[currentVenue].notice;
+    }
+
+    let totalItems = 0;
+    let html = '';
+
+    venueKeys.forEach(vk => {
+        const venueObj = freeEquipmentData[vk];
+        venueObj.sections.forEach(sec => {
+            if (currentCategory !== 'all' && sec.categoryKey !== currentCategory) {
+                return;
+            }
+
+            const matchedItems = sec.items.filter(item => {
+                if (!rawQuery) return true;
+                const textToSearch = `${venueObj.label} ${vk} ${sec.title} ${item.name} ${item.model} ${stripTags(item.remark)}`;
+                return matchesQuery(rawQuery, textToSearch);
+            });
+
+            if (matchedItems.length === 0) return;
+
+            totalItems += matchedItems.length;
+            const venueBadge = currentVenue === 'ALL'
+                ? `<span class="venue-badge badge-${vk}">${vk}</span>`
+                : '';
+
+            const calloutClass = sec.calloutType === 'info' ? 'section-callout info-callout' : 'section-callout';
+
+            html += `
+                <section class="free-section">
+                    <div class="section-header">
+                        <h2 class="section-title">${venueBadge}${sec.title}</h2>
+                        <span class="section-sub">${matchedItems.length} 項</span>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-center" style="width: 56px;">No.</th>
+                                    <th style="min-width: 210px;">項目</th>
+                                    <th style="min-width: 180px;">品牌型號</th>
+                                    <th class="col-center" style="width: 80px;">數量</th>
+                                    <th>備註</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${matchedItems.map(item => `
+                                    <tr>
+                                        <td class="col-center" style="color: var(--mac-text-secondary);">${item.no}</td>
+                                        <td class="item-name">${item.name}</td>
+                                        <td class="model-cell">${item.model}</td>
+                                        <td class="col-center"><span class="qty-val">${item.qty}</span></td>
+                                        <td class="remark-cell">${item.remark || '<span class="empty-dash">—</span>'}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                    ${sec.callout ? `<div class="${calloutClass}">${sec.callout}</div>` : ''}
+                </section>
+            `;
+        });
+    });
+
+    const scopeLabel = currentVenue === 'ALL' ? '四館合計' : freeEquipmentData[currentVenue].label;
+    resultCount.textContent = `${scopeLabel}・共 ${totalItems} 項免費設備`;
+
+    if (totalItems === 0) {
+        container.innerHTML = `
+            <div class="table-wrapper">
+                <div class="no-result">
+                    <div class="no-result-icon">🎛️</div>
+                    <div style="font-size: 15px; font-weight: 500;">未找到符合的免費設備</div>
+                    <div style="font-size: 12px; margin-top: 6px; opacity: 0.6;">可嘗試切換「全部四館」、「全部類別」，或切換至「收費租賃設備」搜尋</div>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = html;
+}
+
 function clearSearch() {
     const searchInput = document.getElementById('searchInput');
     searchInput.value = '';
