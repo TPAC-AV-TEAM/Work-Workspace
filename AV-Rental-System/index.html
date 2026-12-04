@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>北藝視聽設備查詢系統 v1.2.2</title>
+    <title>北藝視聽設備查詢系統 v1.2.3</title>
     <link rel="manifest" href="./manifest.webmanifest">
     <meta name="theme-color" content="#1e1e1e">
     <meta name="mobile-web-app-capable" content="yes">
@@ -1338,7 +1338,124 @@ function renderPaidTable(groupedData) {
     }).join('');
 }
 
+// 全部四館：依「類別 + 項目 + 型號」彙整 GT / GP / BB 數量為總數（ST 為 GT+BB 合併使用，不重複計算）
+function buildFreeTotals() {
+    const physical = ['GT', 'GP', 'BB'];
+    const catTitles = {};
+    freeEquipmentData.GT.sections.forEach(sec => { catTitles[sec.categoryKey] = sec.title; });
+
+    const byCat = {};
+    physical.forEach(vk => {
+        freeEquipmentData[vk].sections.forEach(sec => {
+            const list = byCat[sec.categoryKey] = byCat[sec.categoryKey] || new Map();
+            sec.items.forEach(item => {
+                const key = `${item.name}||${item.model}`;
+                if (!list.has(key)) {
+                    list.set(key, { name: item.name, model: item.model, unit: '', byVenue: { GT: 0, GP: 0, BB: 0 }, remarks: [] });
+                }
+                const rec = list.get(key);
+                const q = parseQty(item.qty);
+                rec.byVenue[vk] += q.num;
+                if (q.unit && !rec.unit) rec.unit = q.unit;
+                if (item.remark && !rec.remarks.includes(item.remark)) rec.remarks.push(item.remark);
+            });
+        });
+    });
+
+    return freeCategoryDefs.filter(d => d.key !== 'all' && byCat[d.key]).map(d => ({
+        categoryKey: d.key,
+        title: catTitles[d.key] || d.label,
+        items: Array.from(byCat[d.key].values()).map(r => ({
+            ...r,
+            total: r.byVenue.GT + r.byVenue.GP + r.byVenue.BB
+        }))
+    }));
+}
+
+function renderFreeTotals(rawQuery) {
+    const container = document.getElementById('freeSectionsContainer');
+    const noticeEl = document.getElementById('freeNotice');
+    const resultCount = document.getElementById('resultCount');
+
+    noticeEl.innerHTML = '顯示 <strong>全部四館總數</strong>（2026/11/10 更新版）：相同項目與型號的數量為 <strong>GT + GP + BB</strong> 合計；ST 超級大劇院為 GT + BB 合併使用，不重複計入。各廳院的說明與使用須知，請切換至該廳院查看。';
+
+    const fmt = n => n > 0 ? `<span class="qty-val">${n}</span>` : '<span class="empty-dash">—</span>';
+    let totalItems = 0;
+    let html = '';
+
+    buildFreeTotals().forEach(sec => {
+        if (currentCategory !== 'all' && sec.categoryKey !== currentCategory) return;
+
+        const matched = sec.items.filter(it => {
+            if (!rawQuery) return true;
+            const venuesHave = ['GT', 'GP', 'BB'].filter(v => it.byVenue[v] > 0).map(v => `${v} ${freeEquipmentData[v].label}`).join(' ');
+            const text = `${sec.title} ${it.name} ${it.model} ${stripTags(it.remarks.join(' '))} ${venuesHave}`;
+            return matchesQuery(rawQuery, text);
+        });
+        if (matched.length === 0) return;
+        totalItems += matched.length;
+
+        html += `
+            <section class="free-section">
+                <div class="section-header">
+                    <h2 class="section-title">${sec.title}</h2>
+                    <span class="section-sub">${matched.length} 項</span>
+                </div>
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="min-width: 210px;">項目</th>
+                                <th style="min-width: 180px;">品牌型號</th>
+                                <th class="col-center" style="width: 80px;">總數</th>
+                                <th class="col-center" style="width: 60px;">GT</th>
+                                <th class="col-center" style="width: 60px;">GP</th>
+                                <th class="col-center" style="width: 60px;">BB</th>
+                                <th>備註</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${matched.map(it => `
+                                <tr>
+                                    <td class="item-name">${it.name}</td>
+                                    <td class="model-cell">${it.model}</td>
+                                    <td class="col-center"><span class="st-val">${it.total}${it.unit ? ' ' + it.unit : ''}</span></td>
+                                    <td class="col-center">${fmt(it.byVenue.GT)}</td>
+                                    <td class="col-center">${fmt(it.byVenue.GP)}</td>
+                                    <td class="col-center">${fmt(it.byVenue.BB)}</td>
+                                    <td class="remark-cell">${it.remarks.length ? it.remarks.join('<br>') : '<span class="empty-dash">—</span>'}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        `;
+    });
+
+    resultCount.textContent = `四館總數・共 ${totalItems} 項彙整設備`;
+
+    if (totalItems === 0) {
+        container.innerHTML = `
+            <div class="table-wrapper">
+                <div class="no-result">
+                    <div class="no-result-icon">🎛️</div>
+                    <div style="font-size: 15px; font-weight: 500;">未找到符合的免費設備</div>
+                    <div style="font-size: 12px; margin-top: 6px; opacity: 0.6;">可嘗試切換「全部類別」，或切換至「收費租賃設備」搜尋</div>
+                </div>
+            </div>
+        `;
+        return;
+    }
+    container.innerHTML = html;
+}
+
 function renderFreeSections(rawQuery) {
+    if (currentVenue === 'ALL') {
+        renderFreeTotals(rawQuery);
+        return;
+    }
+
     const container = document.getElementById('freeSectionsContainer');
     const noticeEl = document.getElementById('freeNotice');
     const resultCount = document.getElementById('resultCount');
