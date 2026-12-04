@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>北藝視聽設備查詢系統 v1.2.1</title>
+    <title>北藝視聽設備查詢系統 v1.2.2</title>
     <link rel="manifest" href="./manifest.webmanifest">
     <meta name="theme-color" content="#1e1e1e">
     <meta name="mobile-web-app-capable" content="yes">
@@ -1230,7 +1230,10 @@ function switchVenue(venue) {
     document.querySelectorAll('.venue-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.venue === venue);
     });
-    currentCategory = 'all';
+    // 保留目前選取的類別；若新廳院沒有該類別才退回「全部類別」
+    const keys = venue === 'ALL' ? ['ST', 'GT', 'GP', 'BB'] : [venue];
+    const hasCat = keys.some(vk => freeEquipmentData[vk].sections.some(sec => sec.categoryKey === currentCategory));
+    if (currentCategory !== 'all' && !hasCat) currentCategory = 'all';
     renderCategoryPills();
     performSearch();
 }
