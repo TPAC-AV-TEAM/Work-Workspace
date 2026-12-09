@@ -1,5 +1,6 @@
 // 網路優先：只要有網路，每次開啟都會取得最新的 index.html，
 // 因此更新時只需上傳新的 index.html，這個檔案不需要改版本號。
+// 固定版本的 jsDelivr 元件（網址含 @1.2.3）第一次使用後會快取，之後離線也能用。
 const CACHE = 'toolbox-cache';
 const CORE = [
   './',
@@ -9,7 +10,11 @@ const CORE = [
   './icon-512.png',
   './icon-maskable-512.png'
 ];
-const HEIC_LIB = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+
+function isPinnedCdn(urlStr) {
+  const u = new URL(urlStr);
+  return u.hostname === 'cdn.jsdelivr.net' && /@\d+\.\d+\.\d+/.test(u.pathname);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -31,11 +36,11 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  // HEIC 轉檔元件：第一次用到時快取，之後離線也能轉
-  if (req.url === HEIC_LIB) {
+  // 固定版本的外部元件：快取優先
+  if (isPinnedCdn(req.url)) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) {
+        if (res.ok || res.type === 'opaque') {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
         }

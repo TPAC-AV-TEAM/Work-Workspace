@@ -174,6 +174,29 @@
     border: 2px solid #3a3a3c;
   }
   .thumb.ok { border-color: #30d158; }
+  [hidden] { display: none !important; }
+
+  /* ===== 工具：PDF 轉 JPG ===== */
+  input[type="text"] {
+    border: none;
+    background: transparent;
+    font-size: 0.85rem;
+    color: #0a84ff;
+    font-weight: 600;
+    outline: none;
+    width: 96px;
+    text-align: center;
+  }
+  input[type="text"]::placeholder { color: #636366; font-weight: 400; }
+  .bar { width: 100%; height: 6px; background: #2c2c2e; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; width: 0; background: #0a84ff; transition: width 0.2s; }
+  .actions { display: flex; gap: 8px; width: 100%; margin-top: 12px; }
+  .actions .btn { margin-bottom: 0; font-size: 0.9rem; padding: 12px 8px; }
+  .pg-grid { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+  .pg-item { background: #2c2c2e; border-radius: 12px; padding: 8px; text-align: center; }
+  .pg-item img { width: 100%; display: block; border-radius: 6px; background: #fff; }
+  .pg-meta { font-size: 0.78rem; color: #8e8e93; margin: 6px 0 0; }
+  .pg-item .btn { margin: 6px 0 0; padding: 8px; font-size: 0.85rem; background: #3a3a3c; color: #f2f2f7; }
 </style>
 </head>
 <body>
@@ -246,6 +269,52 @@
     </div>
   </section>
 
+  <!-- ================= 工具：PDF 轉 JPG ================= -->
+  <section class="tool" id="tool-pdf2jpg" hidden>
+    <button class="back" data-back>‹ 首頁</button>
+    <h1>🖼️ PDF 轉 JPG</h1>
+    <div class="subtitle">每一頁轉成一張 JPG，在手機上處理，不會上傳</div>
+
+    <div class="card">
+      <label class="btn btn-primary">
+        📄 選擇 PDF 檔案
+        <input type="file" id="pdfInput" accept="application/pdf,.pdf">
+      </label>
+      <div class="hint" id="pdfInfo">請選擇 PDF 檔案</div>
+    </div>
+
+    <div class="preview-box" id="pdfPanel">
+      <div class="options">
+        <div class="option-group">
+          <label>頁碼</label>
+          <input type="text" id="pdfRange" placeholder="全部" inputmode="text" autocomplete="off">
+        </div>
+        <div class="option-group">
+          <label>解析度</label>
+          <select id="pdfDpi">
+            <option value="72">72 dpi（螢幕）</option>
+            <option value="150" selected>150 dpi（一般）</option>
+            <option value="200">200 dpi</option>
+            <option value="300">300 dpi（列印）</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label>品質</label>
+          <input type="number" id="pdfQuality" value="85" min="30" max="100" inputmode="numeric"> %
+        </div>
+      </div>
+      <div class="hint" style="margin:0 0 10px;">頁碼可填 <b>3</b>、<b>1-3,5</b>、<b>4-</b>，留空代表全部</div>
+      <button class="btn btn-success" id="pdfGoBtn">🖼️ 開始轉換</button>
+      <div class="bar"><i id="pdfBar"></i></div>
+      <div class="hint" id="pdfStatus"></div>
+      <div class="actions" id="pdfActions" hidden>
+        <button class="btn btn-muted" id="pdfSaveAllBtn">💾 全部儲存</button>
+        <button class="btn btn-muted" id="pdfZipBtn">📦 打包 ZIP</button>
+      </div>
+      <div class="pg-grid" id="pdfGrid"></div>
+    </div>
+  </section>
+
 </div>
 
 <script>
@@ -253,7 +322,7 @@
    工具箱：版本與工具清單
    新增工具時，在 TOOLS 加一筆（id 要對應 <section id="tool-xxx">）
    ===================================================== */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 const TOOLS = [
   {
@@ -261,6 +330,12 @@ const TOOLS = [
     icon: '📐',
     title: '四宮格拼圖',
     desc: '四張照片 2×2 排列，不裁切，支援 HEIC，輸出 JPG / PNG'
+  },
+  {
+    id: 'pdf2jpg',
+    icon: '🖼️',
+    title: 'PDF 轉 JPG',
+    desc: '每頁轉成一張 JPG，可選頁碼、解析度與品質，可打包 ZIP'
   }
 ];
 
@@ -362,6 +437,7 @@ route();
     if (!heicLibPromise) {
       heicLibPromise = new Promise((resolve, reject) => {
         const s = document.createElement('script');
+        s.crossOrigin = 'anonymous';
         s.src = HEIC_LIB;
         s.onload = resolve;
         s.onerror = () => {
@@ -608,6 +684,296 @@ route();
       if (e && e.name !== 'AbortError') alert('無法開啟分享，請改用「儲存到相簿」');
     } finally {
       shareBtn.disabled = false;
+    }
+  });
+})();
+
+/* ===================== 工具：PDF 轉 JPG ===================== */
+(function pdfToJpgTool() {
+  // 外部元件一律固定版本；第一次使用時才載入（需要網路），之後會由 Service Worker 快取
+  const PDFJS_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+  const PDFJS = PDFJS_BASE + 'build/pdf.min.js';
+  const PDFJS_WORKER = PDFJS_BASE + 'build/pdf.worker.min.js';
+  const JSZIP = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+
+  // 單頁輸出上限，避免超大尺寸 PDF（海報、地圖）把手機記憶體吃光
+  const MAX_SIDE_PX = 8000;
+  const MAX_AREA_PX = 40e6;
+
+  const pdfInput = document.getElementById('pdfInput');
+  const pdfInfo = document.getElementById('pdfInfo');
+  const panel = document.getElementById('pdfPanel');
+  const rangeEl = document.getElementById('pdfRange');
+  const dpiEl = document.getElementById('pdfDpi');
+  const qualityEl = document.getElementById('pdfQuality');
+  const goBtn = document.getElementById('pdfGoBtn');
+  const bar = document.getElementById('pdfBar');
+  const statusEl = document.getElementById('pdfStatus');
+  const actions = document.getElementById('pdfActions');
+  const saveAllBtn = document.getElementById('pdfSaveAllBtn');
+  const zipBtn = document.getElementById('pdfZipBtn');
+  const grid = document.getElementById('pdfGrid');
+
+  let pdfDoc = null;
+  let baseName = 'document';
+  let results = [];     // { n, name, blob, thumbUrl }
+  let running = false;
+  let cancelFlag = false;
+
+  const scriptPromises = {};
+  function loadScriptOnce(url) {
+    if (!scriptPromises[url]) {
+      scriptPromises[url] = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.crossOrigin = 'anonymous';
+        s.src = url;
+        s.onload = resolve;
+        s.onerror = () => {
+          delete scriptPromises[url];
+          reject(new Error('元件載入失敗，請確認網路後再試'));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    return scriptPromises[url];
+  }
+
+  function setStatus(t) { statusEl.textContent = t; }
+  function setBar(p) { bar.style.width = Math.max(0, Math.min(100, p)) + '%'; }
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+  function kb(bytes) { return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.round(bytes / 1024) + ' KB'; }
+
+  function numVal(el, fallback, min, max) {
+    const v = parseInt(el.value, 10);
+    if (Number.isNaN(v)) return fallback;
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function toBlob(cv, type, q) {
+    return new Promise((resolve, reject) => {
+      cv.toBlob((b) => b ? resolve(b) : reject(new Error('toBlob failed')), type, q);
+    });
+  }
+
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  // 解析頁碼：空白 = 全部；支援 3 / 1-3,5 / 4-（到最後一頁）
+  function parseRange(str, total) {
+    str = str.trim();
+    if (!str) return Array.from({ length: total }, (_, i) => i + 1);
+    const set = new Set();
+    for (const part of str.split(/[,，、\s]+/)) {
+      if (!part) continue;
+      const m = part.match(/^(\d*)[-~–](\d*)$/);
+      if (m && (m[1] || m[2])) {
+        let a = m[1] ? parseInt(m[1], 10) : 1;
+        let b = m[2] ? parseInt(m[2], 10) : total;
+        if (a > b) [a, b] = [b, a];
+        for (let i = Math.max(1, a); i <= Math.min(total, b); i++) set.add(i);
+      } else if (/^\d+$/.test(part)) {
+        const i = parseInt(part, 10);
+        if (i < 1 || i > total) return null;
+        set.add(i);
+      } else {
+        return null;
+      }
+    }
+    return set.size ? Array.from(set).sort((a, b) => a - b) : null;
+  }
+
+  function resetResults() {
+    results.forEach((r) => URL.revokeObjectURL(r.thumbUrl));
+    results = [];
+    grid.innerHTML = '';
+    actions.hidden = true;
+    setBar(0);
+    setStatus('');
+  }
+
+  async function openPdf(file) {
+    resetResults();
+    panel.classList.remove('active');
+    pdfInfo.textContent = '載入 PDF 元件...';
+    try {
+      await loadScriptOnce(PDFJS);
+      pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+      pdfInfo.textContent = '讀取 PDF...';
+      const data = new Uint8Array(await file.arrayBuffer());
+      if (pdfDoc) { try { pdfDoc.destroy(); } catch (e) {} pdfDoc = null; }
+      const task = pdfjsLib.getDocument({
+        data,
+        cMapUrl: PDFJS_BASE + 'cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: PDFJS_BASE + 'standard_fonts/'
+      });
+      task.onPassword = (update, reason) => {
+        const p = prompt(reason === 2 ? '密碼錯誤，請重新輸入' : '此 PDF 需要密碼');
+        if (p === null) task.destroy(); else update(p);
+      };
+      pdfDoc = await task.promise;
+      baseName = (file.name || 'document').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'document';
+      pdfInfo.textContent = `${file.name}　共 ${pdfDoc.numPages} 頁（${kb(file.size)}）`;
+      rangeEl.value = '';
+      panel.classList.add('active');
+    } catch (err) {
+      pdfDoc = null;
+      pdfInfo.textContent = (err && err.name === 'PasswordException') || /destroy/i.test(String(err && err.message))
+        ? '已取消（需要密碼才能開啟）'
+        : '無法讀取：' + (err && err.message ? err.message : '不是有效的 PDF 檔案');
+    }
+  }
+
+  pdfInput.addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    pdfInput.value = '';
+    if (f) openPdf(f);
+  });
+
+  function addResultCard(r, pageCount) {
+    const item = document.createElement('div');
+    item.className = 'pg-item';
+    const img = document.createElement('img');
+    img.src = r.thumbUrl;
+    img.alt = '第 ' + r.n + ' 頁';
+    const meta = document.createElement('div');
+    meta.className = 'pg-meta';
+    meta.textContent = `第 ${r.n} 頁 · ${r.w}×${r.h} · ${kb(r.blob.size)}`;
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.textContent = '💾 儲存';
+    btn.addEventListener('click', () => downloadBlob(r.blob, r.name));
+    item.append(img, meta, btn);
+    grid.appendChild(item);
+  }
+
+  async function convert() {
+    if (!pdfDoc) return;
+    const pages = parseRange(rangeEl.value, pdfDoc.numPages);
+    if (!pages) {
+      setStatus(`頁碼格式不正確（此檔共 ${pdfDoc.numPages} 頁），例如：1-3,5`);
+      return;
+    }
+    resetResults();
+    running = true;
+    cancelFlag = false;
+    goBtn.textContent = '⏹ 停止';
+    const dpi = parseInt(dpiEl.value, 10);
+    const q = numVal(qualityEl, 85, 30, 100) / 100;
+    const padLen = String(pdfDoc.numPages).length;
+    let clamped = false;
+
+    try {
+      for (let k = 0; k < pages.length; k++) {
+        if (cancelFlag) break;
+        const n = pages[k];
+        setStatus(`轉換中 ${k + 1} / ${pages.length}（第 ${n} 頁）`);
+        setBar((k / pages.length) * 100);
+
+        const page = await pdfDoc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        let scale = dpi / 72;
+        const limit = Math.min(
+          MAX_SIDE_PX / Math.max(base.width, base.height),
+          Math.sqrt(MAX_AREA_PX / (base.width * base.height))
+        );
+        if (limit < scale) { scale = limit; clamped = true; }
+        const vp = page.getViewport({ scale });
+
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.floor(vp.width));
+        cv.height = Math.max(1, Math.floor(vp.height));
+        const c = cv.getContext('2d');
+        c.fillStyle = '#fff'; // JPG 沒有透明，先鋪白底
+        c.fillRect(0, 0, cv.width, cv.height);
+        await page.render({ canvasContext: c, viewport: vp }).promise;
+
+        const blob = await toBlob(cv, 'image/jpeg', q);
+
+        const tw = 320;
+        const th = Math.max(1, Math.round(cv.height * tw / cv.width));
+        const tc = document.createElement('canvas');
+        tc.width = tw; tc.height = th;
+        tc.getContext('2d').drawImage(cv, 0, 0, tw, th);
+        const tBlob = await toBlob(tc, 'image/jpeg', 0.7);
+
+        const r = {
+          n,
+          w: cv.width,
+          h: cv.height,
+          name: `${baseName}_p${String(n).padStart(padLen, '0')}.jpg`,
+          blob,
+          thumbUrl: URL.createObjectURL(tBlob)
+        };
+        cv.width = cv.height = 0;
+        tc.width = tc.height = 0;
+        page.cleanup();
+
+        results.push(r);
+        addResultCard(r);
+      }
+    } catch (err) {
+      setStatus('轉換失敗：' + (err && err.message ? err.message : '未知錯誤') + '。可以降低解析度後再試一次');
+    }
+
+    running = false;
+    goBtn.textContent = '🖼️ 開始轉換';
+    if (results.length) {
+      const total = results.reduce((s, r) => s + r.blob.size, 0);
+      const done = cancelFlag ? `已停止，完成 ${results.length} 頁` : `完成 ${results.length} 頁`;
+      setStatus(`${done}，合計 ${kb(total)}` + (clamped ? '（頁面過大，已自動降低解析度）' : ''));
+      setBar(100);
+      actions.hidden = false;
+    } else if (!statusEl.textContent.startsWith('轉換失敗')) {
+      setStatus('已停止');
+      setBar(0);
+    }
+  }
+
+  goBtn.addEventListener('click', () => {
+    if (running) { cancelFlag = true; goBtn.textContent = '停止中...'; }
+    else convert();
+  });
+
+  saveAllBtn.addEventListener('click', async () => {
+    saveAllBtn.disabled = true;
+    try {
+      for (let i = 0; i < results.length; i++) {
+        setStatus(`儲存中 ${i + 1} / ${results.length}（若瀏覽器詢問，請允許下載多個檔案）`);
+        downloadBlob(results[i].blob, results[i].name);
+        await sleep(500);
+      }
+      setStatus(`已送出 ${results.length} 張，請到相簿或「下載」資料夾查看 ✓`);
+    } finally {
+      saveAllBtn.disabled = false;
+    }
+  });
+
+  zipBtn.addEventListener('click', async () => {
+    zipBtn.disabled = true;
+    try {
+      setStatus('載入 ZIP 元件...');
+      await loadScriptOnce(JSZIP);
+      const zip = new JSZip();
+      results.forEach((r) => zip.file(r.name, r.blob));
+      const out = await zip.generateAsync(
+        { type: 'blob', compression: 'STORE' }, // JPG 已壓縮，不再重複壓縮
+        (m) => setStatus(`打包中 ${Math.round(m.percent)}%`)
+      );
+      downloadBlob(out, baseName + '.zip');
+      setStatus(`已打包 ${results.length} 張（${kb(out.size)}）✓`);
+    } catch (err) {
+      setStatus('打包失敗：' + (err && err.message ? err.message : '未知錯誤'));
+    } finally {
+      zipBtn.disabled = false;
     }
   });
 })();
