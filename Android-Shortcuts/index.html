@@ -1,1 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="工具箱">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>工具箱</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    background: #000;
+    color: #f2f2f7;
+    margin: 0;
+    padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .page { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; }
+  h1 { font-size: 1.4rem; color: #f2f2f7; margin: 0 0 8px; text-align: center; }
+  .subtitle { font-size: 0.85rem; color: #8e8e93; margin-bottom: 20px; text-align: center; }
+  .hint { font-size: 0.8rem; color: #8e8e93; text-align: center; margin-top: 8px; line-height: 1.5; }
 
+  /* ===== 共用元件（新增工具可直接使用） ===== */
+  .card {
+    background: #1c1c1e;
+    border: 1px solid #2c2c2e;
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%;
+    margin-bottom: 16px;
+  }
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.1s, opacity 0.2s;
+    margin-bottom: 10px;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.5; }
+  .btn-primary { background: #0a84ff; color: #fff; }
+  .btn-success { background: #30d158; color: #000; }
+  .btn-muted { background: #2c2c2e; color: #f2f2f7; }
+  .back {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    color: #0a84ff;
+    font-size: 1rem;
+    padding: 6px 0;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+
+  /* ===== 首頁 ===== */
+  #home { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .grid { width: 100%; display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .tool-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: #1c1c1e;
+    border: 1px solid #2c2c2e;
+    border-radius: 16px;
+    padding: 16px;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.1s, background 0.2s;
+  }
+  .tool-card:active { transform: scale(0.98); background: #242426; }
+  .tool-icon {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.7rem;
+    background: #2c2c2e;
+    border-radius: 12px;
+  }
+  .tool-body { flex: 1; min-width: 0; }
+  .tool-title { font-weight: 600; font-size: 1rem; }
+  .tool-desc { font-size: 0.8rem; color: #8e8e93; margin-top: 2px; line-height: 1.4; }
+  .tool-chev { flex: none; color: #636366; font-size: 1.4rem; }
+  .tool-more {
+    border: 1px dashed #3a3a3c;
+    border-radius: 16px;
+    padding: 16px;
+    text-align: center;
+    color: #636366;
+    font-size: 0.85rem;
+  }
+  .tool { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .tool[hidden], #home[hidden] { display: none; }
+
+  /* ===== 工具：四宮格拼圖 ===== */
+  input[type="file"] { display: none; }
+  .btn-share { background: #2c2c2e; color: #f2f2f7; display: none; }
+  .preview-box {
+    width: 100%;
+    background: #1c1c1e;
+    border: 1px solid #2c2c2e;
+    border-radius: 16px;
+    padding: 16px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+  }
+  .preview-box.active { display: flex; }
+  canvas {
+    width: 100%;
+    max-width: 388px;
+    height: auto;
+    border-radius: 12px;
+    background: #2c2c2e;
+  }
+  .options {
+    display: flex;
+    gap: 10px;
+    margin: 12px 0;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .option-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: #ebebf5;
+    background: #2c2c2e;
+    padding: 6px 12px;
+    border-radius: 8px;
+  }
+  select, input[type="color"], input[type="number"] {
+    border: none;
+    background: transparent;
+    font-size: 0.85rem;
+    color: #0a84ff;
+    font-weight: 600;
+    outline: none;
+  }
+  select option { background: #2c2c2e; color: #f2f2f7; }
+  input[type="number"] { width: 50px; text-align: center; }
+  .thumbs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .thumb {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #3a3a3c;
+  }
+  .thumb.ok { border-color: #30d158; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ================= 首頁 ================= -->
+  <section id="home">
+    <h1>🧰 我的工具箱</h1>
+    <div class="subtitle">選一個工具開始使用</div>
+    <div class="grid" id="toolGrid"></div>
+    <div class="hint" id="homeFoot"></div>
+  </section>
+
+  <!-- ================= 工具：四宮格拼圖 =================
+       新增工具：複製這個 <section>，id 改成 tool-xxx，
+       再到下方 TOOLS 清單加一筆即可 -->
+  <section class="tool" id="tool-collage" hidden>
+    <button class="back" data-back>‹ 首頁</button>
+    <h1>📐 四宮格拼圖（不裁切）</h1>
+    <div class="subtitle">選四張照片，自動 2×2 排列，保持原始比例</div>
+
+    <div class="card">
+      <label class="btn btn-primary">
+        📷 選擇 4 張照片
+        <input type="file" id="fileInput" accept="image/*" multiple>
+      </label>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="hint" id="statusText">請選擇 4 張照片</div>
+    </div>
+
+    <div class="preview-box" id="previewBox">
+      <canvas id="canvas" width="1200" height="1200"></canvas>
+      <div class="options">
+        <div class="option-group">
+          <label>間距</label>
+          <input type="number" id="gapInput" value="12" min="0" max="100" inputmode="numeric"> px
+        </div>
+        <div class="option-group">
+          <label>背景色</label>
+          <input type="color" id="bgInput" value="#000000">
+        </div>
+        <div class="option-group">
+          <label>圓角</label>
+          <input type="number" id="radiusInput" value="16" min="0" max="100" inputmode="numeric"> px
+        </div>
+        <div class="option-group">
+          <label>輸出尺寸</label>
+          <select id="sizeSelect">
+            <option value="1200">1200×1200</option>
+            <option value="1600">1600×1600</option>
+            <option value="2000">2000×2000</option>
+            <option value="2400">2400×2400</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label>格式</label>
+          <select id="formatSelect">
+            <option value="jpeg">JPG（較小）</option>
+            <option value="png">PNG（無損）</option>
+          </select>
+        </div>
+        <div class="option-group" id="qualityGroup">
+          <label>品質</label>
+          <input type="number" id="qualityInput" value="80" min="30" max="100" inputmode="numeric"> %
+        </div>
+      </div>
+      <button class="btn btn-success" id="downloadBtn">💾 儲存到相簿</button>
+      <button class="btn btn-share" id="shareBtn">📤 分享給朋友 / 其他 App</button>
+      <div class="hint">每張照片保持原始比例，空白處以背景色填滿，完全不裁切</div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* =====================================================
+   工具箱：版本與工具清單
+   新增工具時，在 TOOLS 加一筆（id 要對應 <section id="tool-xxx">）
+   ===================================================== */
+const APP_VERSION = '1.0.0';
+
+const TOOLS = [
+  {
+    id: 'collage',
+    icon: '📐',
+    title: '四宮格拼圖',
+    desc: '四張照片 2×2 排列，不裁切，支援 HEIC，輸出 JPG / PNG'
+  }
+];
+
+/* ===================== 路由（用網址 # 切換，支援手機返回鍵） ===================== */
+const homeEl = document.getElementById('home');
+const gridEl = document.getElementById('toolGrid');
+let cameFromHome = false;
+
+function renderHome() {
+  gridEl.innerHTML = '';
+  TOOLS.forEach((t) => {
+    const a = document.createElement('a');
+    a.className = 'tool-card';
+    a.href = '#/' + t.id;
+    a.addEventListener('click', () => { cameFromHome = true; });
+
+    const icon = document.createElement('div');
+    icon.className = 'tool-icon';
+    icon.textContent = t.icon;
+
+    const body = document.createElement('div');
+    body.className = 'tool-body';
+    const title = document.createElement('div');
+    title.className = 'tool-title';
+    title.textContent = t.title;
+    const desc = document.createElement('div');
+    desc.className = 'tool-desc';
+    desc.textContent = t.desc;
+    body.append(title, desc);
+
+    const chev = document.createElement('div');
+    chev.className = 'tool-chev';
+    chev.textContent = '›';
+
+    a.append(icon, body, chev);
+    gridEl.appendChild(a);
+  });
+
+  const more = document.createElement('div');
+  more.className = 'tool-more';
+  more.textContent = '更多工具陸續新增中…';
+  gridEl.appendChild(more);
+
+  document.getElementById('homeFoot').textContent = 'v' + APP_VERSION;
+}
+
+function route() {
+  const m = location.hash.match(/^#\/([\w-]+)/);
+  const tool = m ? TOOLS.find((t) => t.id === m[1]) : null;
+  homeEl.hidden = !!tool;
+  TOOLS.forEach((t) => {
+    const el = document.getElementById('tool-' + t.id);
+    if (el) el.hidden = t !== tool;
+  });
+  document.title = tool ? tool.title + ' · 工具箱' : '工具箱';
+  window.scrollTo(0, 0);
+}
+
+document.querySelectorAll('[data-back]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (cameFromHome) history.back();
+    else location.hash = '#/';
+  });
+});
+window.addEventListener('hashchange', route);
+renderHome();
+route();
+
+/* ===================== 工具：四宮格拼圖 ===================== */
+(function collageTool() {
+  const fileInput = document.getElementById('fileInput');
+  const thumbs = document.getElementById('thumbs');
+  const statusText = document.getElementById('statusText');
+  const previewBox = document.getElementById('previewBox');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const gapInput = document.getElementById('gapInput');
+  const bgInput = document.getElementById('bgInput');
+  const radiusInput = document.getElementById('radiusInput');
+  const sizeSelect = document.getElementById('sizeSelect');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const shareBtn = document.getElementById('shareBtn');
+  const formatSelect = document.getElementById('formatSelect');
+  const qualityInput = document.getElementById('qualityInput');
+  const qualityGroup = document.getElementById('qualityGroup');
+
+  // 單邊上限：與最大輸出尺寸一致，避免 5000 萬畫素原圖佔滿記憶體
+  const MAX_SIDE = 2400;
+
+  let items = [];      // { src, w, h, url }
+  let loadToken = 0;
+
+  // Android Chrome 無法直接解碼 HEIC，解碼失敗時才載入轉檔元件（版本固定，需要網路）
+  const HEIC_LIB = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+  let heicLibPromise = null;
+
+  function loadHeicLib() {
+    if (window.heic2any) return Promise.resolve();
+    if (!heicLibPromise) {
+      heicLibPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = HEIC_LIB;
+        s.onload = resolve;
+        s.onerror = () => {
+          heicLibPromise = null;
+          reject(new Error('HEIC 轉檔元件載入失敗（需要網路）'));
+        };
+        document.head.appendChild(s);
+      });
+    }
+    return heicLibPromise;
+  }
+
+  function decodeImg(blob) {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.src = url;
+    return new Promise((resolve, reject) => {
+      img.onload = () => resolve({ img, url });
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('decode'));
+      };
+    });
+  }
+
+  async function loadImage(file) {
+    let decoded;
+    try {
+      decoded = await decodeImg(file);
+    } catch (e) {
+      statusText.textContent = '轉換 HEIC 中，請稍候...';
+      await loadHeicLib();
+      let out;
+      try {
+        out = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
+      } catch (e2) {
+        throw new Error(file.name || '圖片');
+      }
+      decoded = await decodeImg(Array.isArray(out) ? out[0] : out);
+    }
+    const { img, url } = decoded;
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    let src = img;
+    const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+    if (scale < 1 && window.createImageBitmap) {
+      try {
+        src = await createImageBitmap(img, {
+          resizeWidth: Math.max(1, Math.round(w * scale)),
+          resizeHeight: Math.max(1, Math.round(h * scale)),
+          resizeQuality: 'high'
+        });
+      } catch (e) {
+        src = img;
+      }
+    }
+    return { src, w, h, url };
+  }
+
+  function releaseItems() {
+    items.forEach(it => {
+      URL.revokeObjectURL(it.url);
+      if (it.src && it.src.close) it.src.close();
+    });
+    items = [];
+  }
+
+  fileInput.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files).slice(0, 4);
+    fileInput.value = ''; // 允許重選同一批照片
+
+    thumbs.innerHTML = '';
+    if (files.length < 4) {
+      if (files.length > 0) statusText.textContent = `已選 ${files.length} 張，請選滿 4 張`;
+      previewBox.classList.remove('active');
+      return;
+    }
+
+    const token = ++loadToken;
+    statusText.textContent = '載入中...';
+    try {
+      // 依序轉檔，避免四張 HEIC 同時解碼把記憶體吃光
+      const loaded = [];
+      for (const f of files) loaded.push(await loadImage(f));
+      if (token !== loadToken) { // 期間又重選了
+        loaded.forEach(it => URL.revokeObjectURL(it.url));
+        return;
+      }
+      releaseItems();
+      items = loaded;
+    } catch (err) {
+      statusText.textContent = `無法讀取：${err.message}（可能是不支援的格式）`;
+      previewBox.classList.remove('active');
+      return;
+    }
+
+    items.forEach((it) => {
+      const el = document.createElement('img');
+      el.src = it.url;
+      el.className = 'thumb ok';
+      thumbs.appendChild(el);
+    });
+    statusText.textContent = '已選 4 張 ✓';
+    previewBox.classList.add('active');
+    draw();
+  });
+
+  function numVal(el, fallback, min, max) {
+    const v = parseInt(el.value, 10);
+    if (Number.isNaN(v)) return fallback;
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function draw() {
+    if (items.length < 4) return;
+    const size = parseInt(sizeSelect.value, 10);
+    canvas.width = size;
+    canvas.height = size;
+    const gap = numVal(gapInput, 0, 0, 100);
+    const radius = numVal(radiusInput, 0, 0, 100);
+    const bg = bgInput.value;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+
+    const cell = (size - gap * 3) / 2;
+
+    const positions = [
+      { x: gap, y: gap },
+      { x: gap * 2 + cell, y: gap },
+      { x: gap, y: gap * 2 + cell },
+      { x: gap * 2 + cell, y: gap * 2 + cell }
+    ];
+
+    items.forEach((it, i) => {
+      const pos = positions[i];
+      const ratio = it.w / it.h;
+      let dw, dh;
+      if (ratio > 1) {
+        dw = cell;
+        dh = cell / ratio;
+      } else {
+        dh = cell;
+        dw = cell * ratio;
+      }
+      const dx = pos.x + (cell - dw) / 2;
+      const dy = pos.y + (cell - dh) / 2;
+
+      // 圓角套用在「照片本身」，不是格子
+      ctx.save();
+      ctx.beginPath();
+      roundRect(ctx, dx, dy, dw, dh, radius);
+      ctx.clip();
+      ctx.drawImage(it.src, dx, dy, dw, dh);
+      ctx.restore();
+    });
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  [gapInput, bgInput, radiusInput, sizeSelect].forEach(el => {
+    el.addEventListener('input', draw);
+    el.addEventListener('change', draw);
+  });
+
+  function getFormat() {
+    return formatSelect.value === 'png' ? 'png' : 'jpeg';
+  }
+
+  function syncFormatUI() {
+    qualityGroup.style.display = getFormat() === 'jpeg' ? 'flex' : 'none';
+  }
+  formatSelect.addEventListener('change', syncFormatUI);
+  syncFormatUI();
+
+  function canvasToBlob() {
+    const fmt = getFormat();
+    const q = numVal(qualityInput, 80, 30, 100) / 100;
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(
+        b => b ? resolve(b) : reject(new Error('toBlob failed')),
+        'image/' + fmt,
+        fmt === 'jpeg' ? q : undefined
+      );
+    });
+  }
+
+  function fileName() {
+    return 'collage_' + Date.now() + (getFormat() === 'png' ? '.png' : '.jpg');
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    downloadBtn.disabled = true;
+    try {
+      const blob = await canvasToBlob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      statusText.textContent = '已儲存 ✓ 請到相簿或「下載」資料夾查看';
+    } catch (e) {
+      alert('輸出失敗，請改用較小的輸出尺寸再試一次');
+    } finally {
+      downloadBtn.disabled = false;
+    }
+  });
+
+  // 瀏覽器支援檔案分享時才顯示分享按鈕
+  (function setupShare() {
+    try {
+      const probe = new File([new Blob(['x'])], 'a.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [probe] })) {
+        shareBtn.style.display = 'block';
+      }
+    } catch (e) {}
+  })();
+
+  shareBtn.addEventListener('click', async () => {
+    shareBtn.disabled = true;
+    try {
+      const blob = await canvasToBlob();
+      const file = new File([blob], fileName(), { type: blob.type });
+      await navigator.share({ files: [file] });
+    } catch (e) {
+      if (e && e.name !== 'AbortError') alert('無法開啟分享，請改用「儲存到相簿」');
+    } finally {
+      shareBtn.disabled = false;
+    }
+  });
+})();
+
+/* ===================== PWA：Service Worker ===================== */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+
+</body>
+</html>
