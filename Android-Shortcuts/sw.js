@@ -1,7 +1,4 @@
-// 網路優先：只要有網路，每次開啟都會取得最新的 index.html，
-// 因此更新時只需上傳新的 index.html，這個檔案不需要改版本號。
-// 固定版本的 jsDelivr 元件（網址含 @1.2.3）第一次使用後會快取，之後離線也能用。
-const CACHE = 'toolbox-cache';
+const CACHE = 'toolbox-cache-v2';
 const CORE = [
   './',
   './index.html',
@@ -11,24 +8,31 @@ const CORE = [
   './icon-maskable-512.png'
 ];
 
+// 偵測固定版本的 jsDelivr 資源（例如 pdfjs-dist@3.11.174）
 function isPinnedCdn(urlStr) {
-  const u = new URL(urlStr);
-  return u.hostname === 'cdn.jsdelivr.net' && /@\d+\.\d+\.\d+/.test(u.pathname);
+  try {
+    const u = new URL(urlStr);
+    return u.hostname === 'cdn.jsdelivr.net' && /@\d+\.\d+\.\d+/.test(u.pathname);
+  } catch (e) {
+    return false;
+  }
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' }))))
+      .then((cache) => cache.addAll(CORE))
       .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))
+      );
+    }).then(() => self.clients.claim())
   );
 });
 
@@ -36,16 +40,19 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  // 固定版本的外部元件：快取優先
+  // 外部固定版本 CDN：快取優先（第一次聯網載入後，之後離線可用）
   if (isPinnedCdn(req.url)) {
     event.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok || res.type === 'opaque') {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return res;
-      }))
+      caches.match(req).then((hit) => {
+        if (hit) return hit;
+        return fetch(req).then((res) => {
+          if (res.ok || res.type === 'opaque') {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        });
+      })
     );
     return;
   }
@@ -53,19 +60,19 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // 同源檔案：向伺服器確認是否有新版（no-cache），失敗才用離線快取
+  // 同源檔案：Stale-while-revalidate
+  // 有快取就先顯示（秒開），同時背景更新快取，下次即為最新版
   event.respondWith(
-    fetch(req.url, { cache: 'no-cache' })
-      .then((res) => {
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
+      const fetchPromise = fetch(req).then((res) => {
         if (res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
         }
         return res;
-      })
-      .catch(() =>
-        caches.match(req, { ignoreSearch: true })
-          .then((hit) => hit || caches.match('./index.html'))
-      )
+      }).catch(() => cached); // 離線時直接回傳快取
+
+      return cached || fetchPromise;
+    })
   );
 });
