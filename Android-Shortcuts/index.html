@@ -239,6 +239,10 @@
           <input type="color" id="bgInput" value="#000000">
         </div>
         <div class="option-group">
+          <label>模糊背景</label>
+          <input type="checkbox" id="blurBgInput" checked>
+        </div>
+        <div class="option-group">
           <label>圓角</label>
           <input type="number" id="radiusInput" value="16" min="0" max="100" inputmode="numeric"> px
         </div>
@@ -265,7 +269,7 @@
       </div>
       <button class="btn btn-success" id="downloadBtn">💾 儲存到相簿</button>
       <button class="btn btn-share" id="shareBtn">📤 分享給朋友 / 其他 App</button>
-      <div class="hint">每張照片保持原始比例，空白處以背景色填滿，完全不裁切</div>
+      <div class="hint">每張照片保持原始比例，空白處以同一張照片的模糊放大版填滿，完全不裁切；取消勾選「模糊背景」可改回純色背景</div>
     </div>
   </section>
 
@@ -322,7 +326,7 @@
    工具箱：版本與工具清單
    新增工具時，在 TOOLS 加一筆（id 要對應 <section id="tool-xxx">）
    ===================================================== */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 
 const TOOLS = [
   {
@@ -414,6 +418,7 @@ route();
   const ctx = canvas.getContext('2d');
   const gapInput = document.getElementById('gapInput');
   const bgInput = document.getElementById('bgInput');
+  const blurBgInput = document.getElementById('blurBgInput');
   const radiusInput = document.getElementById('radiusInput');
   const sizeSelect = document.getElementById('sizeSelect');
   const downloadBtn = document.getElementById('downloadBtn');
@@ -589,6 +594,28 @@ route();
       const dx = pos.x + (cell - dw) / 2;
       const dy = pos.y + (cell - dh) / 2;
 
+      // 模糊背景：同一張照片放大填滿整格，空白處不再是死黑
+      if (blurBgInput && blurBgInput.checked) {
+        const blurPx = Math.max(16, Math.round(cell * 0.04));
+        const coverScale = Math.max(cell / it.w, cell / it.h);
+        const cw = it.w * coverScale;
+        const ch = it.h * coverScale;
+        const cx = pos.x + (cell - cw) / 2;
+        const cy = pos.y + (cell - ch) / 2;
+        ctx.save();
+        ctx.beginPath();
+        roundRect(ctx, pos.x, pos.y, cell, cell, radius);
+        ctx.clip();
+        // 向外多畫一點，避免模糊後邊緣透出底色
+        try { ctx.filter = 'blur(' + blurPx + 'px) brightness(0.85) saturate(1.25)'; } catch (e) {}
+        ctx.drawImage(it.src, cx - blurPx, cy - blurPx, cw + blurPx * 2, ch + blurPx * 2);
+        try { ctx.filter = 'none'; } catch (e) {}
+        // 輕微壓暗，讓上面的原圖更突出
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(pos.x, pos.y, cell, cell);
+        ctx.restore();
+      }
+
       // 圓角套用在「照片本身」，不是格子
       ctx.save();
       ctx.beginPath();
@@ -613,7 +640,8 @@ route();
     ctx.closePath();
   }
 
-  [gapInput, bgInput, radiusInput, sizeSelect].forEach(el => {
+  [gapInput, bgInput, blurBgInput, radiusInput, sizeSelect].forEach(el => {
+    if (!el) return;
     el.addEventListener('input', draw);
     el.addEventListener('change', draw);
   });
