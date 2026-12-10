@@ -269,6 +269,7 @@
       </div>
       <button class="btn btn-success" id="downloadBtn">💾 儲存到相簿</button>
       <button class="btn btn-share" id="shareBtn">📤 分享給朋友 / 其他 App</button>
+      <button class="btn btn-muted" id="clearBtn">🗑️ 清除，重新選擇照片</button>
       <div class="hint">每張照片保持原始比例，空白處以模糊背景填滿，完全不裁切；取消勾選「模糊背景」可改用背景色</div>
     </div>
   </section>
@@ -326,7 +327,7 @@
    工具箱：版本與工具清單
    新增工具時，在 TOOLS 加一筆（id 要對應 <section id="tool-xxx">）
    ===================================================== */
-const APP_VERSION = '1.1.2';
+const APP_VERSION = '1.2.0';
 
 const TOOLS = [
   {
@@ -432,171 +433,179 @@ route();
   // 4032px 原圖 -> 1200px，像素量剩約 1/11，記憶體從約 48MB 降到約 4MB，拼貼時不用再對大圖做高品質縮放
   const MAX_SIDE = 1200;
 
-  let items = [];      // { src, w, h, url }
+  // 同時處理 2 張：比逐張快，又不會像 4 張全開那樣把手機記憶體吃光
+  const CONCURRENCY = 2;
+
+  let items = [];      // { src, w, h }
+  let blurCache = new Map(); // 模糊背景快取，避免重複運算
   let loadToken = 0;
 
-  // Android Chrome 無法直接解碼 HEIC，解碼失敗時才載入轉檔元件（版本固定，需要網路）
-  const HEIC_LIB = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
-  let heicLibPromise = null;
-
-  function loadHeicLib() {
-    if (window.heic2any) return Promise.resolve();
-    if (!heicLibPromise) {
-      heicLibPromise = new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.crossOrigin = 'anonymous';
-        s.src = HEIC_LIB;
-        s.onload = resolve;
-        s.onerror = () => {
-          heicLibPromise = null;
-          reject(new Error('HEIC 轉檔元件載入失敗（需要網路）'));
-        };
-        document.head.appendChild(s);
-      });
-    }
-    return heicLibPromise;
-  }
-
-  function decodeImg(blob) {
-    const url = URL.createObjectURL(blob);
+  // 用 <img> 讀尺寸（已套用 EXIF 方向）
+  function openImg(file) {
+    const url = URL.createObjectURL(file);
     const img = new Image();
-    img.src = url;
     return new Promise((resolve, reject) => {
       img.onload = () => resolve({ img, url });
       img.onerror = () => {
         URL.revokeObjectURL(url);
         reject(new Error('decode'));
       };
+      img.src = url;
     });
   }
 
-  async function loadImage(file) {
-    // 先縮小再拼貼：用 createImageBitmap 在原生層解碼 + 一次縮到 1200px，
-    // 避免舊做法先用 <img> 解出整張 4000px 原圖、再轉一次 Bitmap 的雙重解碼。
-    // HEIC 不走這條路（Android Chrome 解不開），留給下方的 heic2any 轉檔。
-    const isHeic = /heic|heif/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || '');
-    if (!isHeic && window.createImageBitmap) {
-      try {
-        const bmp = await createImageBitmap(file);
-        const w = bmp.width;
-        const h = bmp.height;
-        const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
-        if (scale >= 1) {
-          return { src: bmp, w, h, url: URL.createObjectURL(file) };
+  // JPG / PNG / WebP：解碼時直接縮小，只解一次
+  async function loadNative(file) {
+    const { img, url } = await openImg(file);
+    try {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+      const sw = Math.max(1, Math.round(w * scale));
+      const sh = Math.max(1, Math.round(h * scale));
+      if (window.createImageBitmap) {
+        try {
+          const opts = scale < 1 ? { resizeWidth: sw, resizeHeight: sh, resizeQuality: 'high' } : {};
+          return { src: await createImageBitmap(file, opts), w, h };
+        } catch (e) {
+          // 掉下來用 canvas 縮小
         }
-        const small = await createImageBitmap(bmp, {
-          resizeWidth: Math.max(1, Math.round(w * scale)),
-          resizeHeight: Math.max(1, Math.round(h * scale)),
-          resizeQuality: 'high'
-        });
-        bmp.close();
-        return { src: small, w, h, url: URL.createObjectURL(file) };
+      }
+      const c = document.createElement('canvas');
+      c.width = sw;
+      c.height = sh;
+      c.getContext('2d').drawImage(img, 0, 0, sw, sh);
+      return { src: c, w, h };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // HEIC：Android Chrome 無法直接解碼，交給背景 Worker（libheif）
+  function loadHeic(file, lane) {
+    if (!lane.worker) lane.worker = new Worker('heic-worker.js');
+    return new Promise((resolve, reject) => {
+      lane.worker.onmessage = ({ data }) => {
+        if (data.error) reject(new Error(data.error));
+        else resolve({ src: data.bitmap, w: data.w, h: data.h });
+      };
+      lane.worker.onerror = () => reject(new Error('HEIC 轉檔元件啟動失敗'));
+      lane.worker.postMessage({ file, maxSide: MAX_SIDE });
+    });
+  }
+
+  async function loadImage(file, lane) {
+    const isHeic = /heic|heif/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || '');
+    try {
+      if (!isHeic) {
+        try {
+          return await loadNative(file);
+        } catch (e) {
+          // 副檔名不是 HEIC、內容卻是 HEIC 的情況，再試一次轉檔
+        }
+      }
+      return await loadHeic(file, lane);
+    } catch (e) {
+      throw new Error(`${file.name || '圖片'}：${e.message}`);
+    }
+  }
+
+  function closeSources(list) {
+    list.forEach(it => { if (it && it.src.close) it.src.close(); });
+  }
+
+  // 以固定併發數載入，結果維持選取順序
+  async function loadAll(files, token) {
+    const loaded = new Array(files.length);
+    let next = 0;
+    let done = 0;
+    let error = null;
+
+    async function runLane() {
+      const lane = { worker: null };
+      try {
+        while (next < files.length && !error && token === loadToken) {
+          const i = next++;
+          loaded[i] = await loadImage(files[i], lane);
+          done++;
+          if (token === loadToken) statusText.textContent = `處理中 ${done} / ${files.length}...`;
+        }
       } catch (e) {
-        // 掉下來走舊的 <img> 解碼路徑
+        error = e;
+      } finally {
+        if (lane.worker) lane.worker.terminate(); // 順便歸還 WASM 記憶體
       }
     }
 
-    // 舊路徑：HEIC / 不支援 createImageBitmap 的瀏覽器
-    let decoded;
-    try {
-      decoded = await decodeImg(file);
-    } catch (e) {
-      statusText.textContent = '轉換 HEIC 中，請稍候...';
-      await loadHeicLib();
-      let out;
-      try {
-        out = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 });
-      } catch (e2) {
-        throw new Error(file.name || '圖片');
-      }
-      const jpeg = Array.isArray(out) ? out[0] : out;
-      // HEIC 轉出來的 JPG 也先縮小，不要留全尺寸
-      if (window.createImageBitmap) {
-        try {
-          const bmp = await createImageBitmap(jpeg);
-          const w = bmp.width;
-          const h = bmp.height;
-          const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
-          const small = scale < 1
-            ? await createImageBitmap(bmp, {
-                resizeWidth: Math.max(1, Math.round(w * scale)),
-                resizeHeight: Math.max(1, Math.round(h * scale)),
-                resizeQuality: 'high'
-              })
-            : bmp;
-          if (small !== bmp) bmp.close();
-          return { src: small, w, h, url: URL.createObjectURL(jpeg) };
-        } catch (e3) {
-          // 掉下來走 <img> 路徑
-        }
-      }
-      decoded = await decodeImg(jpeg);
+    await Promise.all(Array.from({ length: CONCURRENCY }, runLane));
+    if (error || token !== loadToken) {
+      closeSources(loaded);
+      if (error) throw error;
+      return null;
     }
-    const { img, url } = decoded;
-    const w = img.naturalWidth;
-    const h = img.naturalHeight;
-    let src = img;
-    const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
-    if (scale < 1 && window.createImageBitmap) {
-      try {
-        src = await createImageBitmap(img, {
-          resizeWidth: Math.max(1, Math.round(w * scale)),
-          resizeHeight: Math.max(1, Math.round(h * scale)),
-          resizeQuality: 'high'
-        });
-      } catch (e) {
-        src = img;
-      }
-    }
-    return { src, w, h, url };
+    return loaded;
   }
 
   function releaseItems() {
-    items.forEach(it => {
-      URL.revokeObjectURL(it.url);
-      if (it.src && it.src.close) it.src.close();
-    });
+    closeSources(items);
+    blurCache.clear(); // 清除模糊背景快取
     items = [];
+  }
+
+  // 清掉目前照片（保留間距、尺寸、格式等設定）
+  function clearAll() {
+    loadToken++; // 讓進行中的載入作廢
+    releaseItems();
+    thumbs.innerHTML = '';
+    fileInput.value = '';
+    canvas.width = canvas.height = 1200;
+    previewBox.classList.remove('active');
+    statusText.textContent = '請選擇 4 張照片';
+  }
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    clearAll();
+    window.scrollTo(0, 0);
+  });
+
+  function addThumb(it) {
+    const el = document.createElement('canvas');
+    el.width = el.height = 128;
+    el.className = 'thumb ok';
+    const side = Math.min(it.src.width, it.src.height);
+    el.getContext('2d').drawImage(it.src, (it.src.width - side) / 2, (it.src.height - side) / 2, side, side, 0, 0, 128, 128);
+    thumbs.appendChild(el);
   }
 
   fileInput.addEventListener('change', async (e) => {
     const files = Array.from(e.target.files).slice(0, 4);
     fileInput.value = ''; // 允許重選同一批照片
 
-    thumbs.innerHTML = '';
+    if (!files.length) return; // 取消選取時保留目前結果
+
+    clearAll();
     if (files.length < 4) {
-      if (files.length > 0) statusText.textContent = `已選 ${files.length} 張，請選滿 4 張`;
-      previewBox.classList.remove('active');
+      statusText.textContent = `已選 ${files.length} 張，請選滿 4 張`;
       return;
     }
 
-    const token = ++loadToken;
+    const token = loadToken;
+    const started = performance.now();
     statusText.textContent = '載入中...';
     try {
-      // 依序轉檔，避免四張 HEIC 同時解碼把記憶體吃光
-      const loaded = [];
-      for (const f of files) loaded.push(await loadImage(f));
-      if (token !== loadToken) { // 期間又重選了
-        loaded.forEach(it => URL.revokeObjectURL(it.url));
-        return;
-      }
-      releaseItems();
+      const loaded = await loadAll(files, token);
+      if (!loaded) return; // 期間按了清除或重選
       items = loaded;
     } catch (err) {
-      statusText.textContent = `無法讀取：${err.message}（可能是不支援的格式）`;
-      previewBox.classList.remove('active');
+      if (token === loadToken) statusText.textContent = `無法讀取 ${err.message}`;
       return;
     }
 
-    items.forEach((it) => {
-      const el = document.createElement('img');
-      el.src = it.url;
-      el.className = 'thumb ok';
-      thumbs.appendChild(el);
-    });
-    statusText.textContent = '已選 4 張 ✓';
+    items.forEach(addThumb);
     previewBox.classList.add('active');
     draw();
+    const secs = ((performance.now() - started) / 1000).toFixed(1);
+    statusText.textContent = `已選 4 張 ✓（處理 ${secs} 秒）`;
   });
 
   function numVal(el, fallback, min, max) {
@@ -643,22 +652,39 @@ route();
       const dx = pos.x + (cell - dw) / 2;
       const dy = pos.y + (cell - dh) / 2;
 
-      // 模糊背景：同一張照片放大鋪滿整格、模糊後墊底，清晰原圖放上面；不裁切原圖
-      // 用的是已先縮到 1200px 的版本，所以模糊幾乎不增加運算成本
+      // 模糊背景：移動端優化，在小 Canvas 上預算模糊背景，避免在大 Canvas 上做昂貴 filter
       if (blurInput.checked) {
-        const cover = Math.max(cell / it.w, cell / it.h);
-        const bw = it.w * cover;
-        const bh = it.h * cover;
-        const bx = pos.x + (cell - bw) / 2;
-        const by = pos.y + (cell - bh) / 2;
+        const blurKey = i + '_' + cell;
+        let blurred = blurCache.get(blurKey);
+        if (!blurred) {
+          const blurSize = Math.max(32, Math.round(cell * 0.2));
+          const c1 = document.createElement('canvas');
+          c1.width = blurSize;
+          c1.height = blurSize;
+          const x1 = c1.getContext('2d');
+
+          // cover + 置中：從（已縮小的）圖片中央取最大正方形
+          const side = Math.min(it.src.width, it.src.height);
+          x1.drawImage(it.src, (it.src.width - side) / 2, (it.src.height - side) / 2, side, side, 0, 0, blurSize, blurSize);
+
+          const c2 = document.createElement('canvas');
+          c2.width = blurSize;
+          c2.height = blurSize;
+          const x2 = c2.getContext('2d');
+          x2.filter = 'blur(3px)';
+          x2.drawImage(c1, 0, 0);
+          x2.filter = 'none';
+
+          blurred = c2;
+          blurCache.set(blurKey, blurred);
+        }
+
         ctx.save();
         ctx.beginPath();
         roundRect(ctx, pos.x, pos.y, cell, cell, radius);
         ctx.clip();
-        ctx.filter = 'blur(' + Math.round(cell * 0.045) + 'px)';
-        ctx.drawImage(it.src, bx, by, bw, bh);
+        ctx.drawImage(blurred, pos.x, pos.y, cell, cell);
         ctx.restore();
-        ctx.filter = 'none';
       }
 
       // 圓角套用在「照片本身」，不是格子
@@ -883,6 +909,7 @@ route();
       if (pdfDoc) { try { pdfDoc.destroy(); } catch (e) {} pdfDoc = null; }
       const task = pdfjsLib.getDocument({
         data,
+        isEvalSupported: false, // 避免惡意 PDF 執行程式碼（CVE-2024-4367）
         cMapUrl: PDFJS_BASE + 'cmaps/',
         cMapPacked: true,
         standardFontDataUrl: PDFJS_BASE + 'standard_fonts/'
@@ -892,7 +919,7 @@ route();
         if (p === null) task.destroy(); else update(p);
       };
       pdfDoc = await task.promise;
-      baseName = (file.name || 'document').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_') || 'document';
+      baseName = (file.name || 'document').replace(/\.pdf$/i, '').replace(/[\/:*?"<>|]/g, '_') || 'document';
       pdfInfo.textContent = `${file.name}　共 ${pdfDoc.numPages} 頁（${kb(file.size)}）`;
       rangeEl.value = '';
       panel.classList.add('active');

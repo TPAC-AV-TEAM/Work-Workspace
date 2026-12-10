@@ -1,14 +1,15 @@
-const CACHE = 'toolbox-cache-v2';
+const CACHE_PREFIX = 'toolbox-cache-';
+const CACHE = CACHE_PREFIX + 'v4';
 const CORE = [
   './',
   './index.html',
+  './heic-worker.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png'
 ];
 
-// 偵測固定版本的 jsDelivr 資源（例如 pdfjs-dist@3.11.174）
 function isPinnedCdn(urlStr) {
   try {
     const u = new URL(urlStr);
@@ -21,7 +22,7 @@ function isPinnedCdn(urlStr) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(CORE))
+      .then((cache) => cache.addAll(CORE.map((u) => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -30,17 +31,23 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
-        keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))
+        // 只刪自己的舊快取：GitHub Pages 同帳號的多個 PWA 共用同一個 origin
+        keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k))
       );
     }).then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  // 外部固定版本 CDN：快取優先（第一次聯網載入後，之後離線可用）
   if (isPinnedCdn(req.url)) {
     event.respondWith(
       caches.match(req).then((hit) => {
@@ -60,8 +67,21 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // 同源檔案：Stale-while-revalidate
-  // 有快取就先顯示（秒開），同時背景更新快取，下次即為最新版
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
+        fetch(req).then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+        }).catch(() => {});
+        return cached || fetch(req);
+      })
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       const fetchPromise = fetch(req).then((res) => {
@@ -70,8 +90,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put(req, copy));
         }
         return res;
-      }).catch(() => cached); // 離線時直接回傳快取
-
+      }).catch(() => cached);
       return cached || fetchPromise;
     })
   );
