@@ -239,10 +239,6 @@
           <input type="color" id="bgInput" value="#000000">
         </div>
         <div class="option-group">
-          <label>模糊背景</label>
-          <input type="checkbox" id="blurBgInput" checked>
-        </div>
-        <div class="option-group">
           <label>圓角</label>
           <input type="number" id="radiusInput" value="16" min="0" max="100" inputmode="numeric"> px
         </div>
@@ -269,7 +265,7 @@
       </div>
       <button class="btn btn-success" id="downloadBtn">💾 儲存到相簿</button>
       <button class="btn btn-share" id="shareBtn">📤 分享給朋友 / 其他 App</button>
-      <div class="hint">每張照片保持原始比例，空白處以同一張照片的模糊放大版填滿，完全不裁切；取消勾選「模糊背景」可改回純色背景</div>
+      <div class="hint">每張照片保持原始比例，空白處以背景色填滿，完全不裁切</div>
     </div>
   </section>
 
@@ -326,7 +322,7 @@
    工具箱：版本與工具清單
    新增工具時，在 TOOLS 加一筆（id 要對應 <section id="tool-xxx">）
    ===================================================== */
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.1.1';
 
 const TOOLS = [
   {
@@ -418,7 +414,6 @@ route();
   const ctx = canvas.getContext('2d');
   const gapInput = document.getElementById('gapInput');
   const bgInput = document.getElementById('bgInput');
-  const blurBgInput = document.getElementById('blurBgInput');
   const radiusInput = document.getElementById('radiusInput');
   const sizeSelect = document.getElementById('sizeSelect');
   const downloadBtn = document.getElementById('downloadBtn');
@@ -427,8 +422,10 @@ route();
   const qualityInput = document.getElementById('qualityInput');
   const qualityGroup = document.getElementById('qualityGroup');
 
-  // 單邊上限：與最大輸出尺寸一致，避免 5000 萬畫素原圖佔滿記憶體
-  const MAX_SIDE = 2400;
+  // 先縮小再拼貼：單邊上限 1200px
+  // 即使輸出選最大 2400，每格也只有 (2400-36)/2 ≈ 1182px，1200 已足夠清晰
+  // 4032px 原圖 -> 1200px，像素量剩約 1/11，記憶體從約 48MB 降到約 4MB，拼貼時不用再對大圖做高品質縮放
+  const MAX_SIDE = 1200;
 
   let items = [];      // { src, w, h, url }
   let loadToken = 0;
@@ -469,6 +466,32 @@ route();
   }
 
   async function loadImage(file) {
+    // 先縮小再拼貼：用 createImageBitmap 在原生層解碼 + 一次縮到 1200px，
+    // 避免舊做法先用 <img> 解出整張 4000px 原圖、再轉一次 Bitmap 的雙重解碼。
+    // HEIC 不走這條路（Android Chrome 解不開），留給下方的 heic2any 轉檔。
+    const isHeic = /heic|heif/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || '');
+    if (!isHeic && window.createImageBitmap) {
+      try {
+        const bmp = await createImageBitmap(file);
+        const w = bmp.width;
+        const h = bmp.height;
+        const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+        if (scale >= 1) {
+          return { src: bmp, w, h, url: URL.createObjectURL(file) };
+        }
+        const small = await createImageBitmap(bmp, {
+          resizeWidth: Math.max(1, Math.round(w * scale)),
+          resizeHeight: Math.max(1, Math.round(h * scale)),
+          resizeQuality: 'high'
+        });
+        bmp.close();
+        return { src: small, w, h, url: URL.createObjectURL(file) };
+      } catch (e) {
+        // 掉下來走舊的 <img> 解碼路徑
+      }
+    }
+
+    // 舊路徑：HEIC / 不支援 createImageBitmap 的瀏覽器
     let decoded;
     try {
       decoded = await decodeImg(file);
@@ -481,7 +504,28 @@ route();
       } catch (e2) {
         throw new Error(file.name || '圖片');
       }
-      decoded = await decodeImg(Array.isArray(out) ? out[0] : out);
+      const jpeg = Array.isArray(out) ? out[0] : out;
+      // HEIC 轉出來的 JPG 也先縮小，不要留全尺寸
+      if (window.createImageBitmap) {
+        try {
+          const bmp = await createImageBitmap(jpeg);
+          const w = bmp.width;
+          const h = bmp.height;
+          const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
+          const small = scale < 1
+            ? await createImageBitmap(bmp, {
+                resizeWidth: Math.max(1, Math.round(w * scale)),
+                resizeHeight: Math.max(1, Math.round(h * scale)),
+                resizeQuality: 'high'
+              })
+            : bmp;
+          if (small !== bmp) bmp.close();
+          return { src: small, w, h, url: URL.createObjectURL(jpeg) };
+        } catch (e3) {
+          // 掉下來走 <img> 路徑
+        }
+      }
+      decoded = await decodeImg(jpeg);
     }
     const { img, url } = decoded;
     const w = img.naturalWidth;
@@ -594,28 +638,6 @@ route();
       const dx = pos.x + (cell - dw) / 2;
       const dy = pos.y + (cell - dh) / 2;
 
-      // 模糊背景：同一張照片放大填滿整格，空白處不再是死黑
-      if (blurBgInput && blurBgInput.checked) {
-        const blurPx = Math.max(16, Math.round(cell * 0.04));
-        const coverScale = Math.max(cell / it.w, cell / it.h);
-        const cw = it.w * coverScale;
-        const ch = it.h * coverScale;
-        const cx = pos.x + (cell - cw) / 2;
-        const cy = pos.y + (cell - ch) / 2;
-        ctx.save();
-        ctx.beginPath();
-        roundRect(ctx, pos.x, pos.y, cell, cell, radius);
-        ctx.clip();
-        // 向外多畫一點，避免模糊後邊緣透出底色
-        try { ctx.filter = 'blur(' + blurPx + 'px) brightness(0.85) saturate(1.25)'; } catch (e) {}
-        ctx.drawImage(it.src, cx - blurPx, cy - blurPx, cw + blurPx * 2, ch + blurPx * 2);
-        try { ctx.filter = 'none'; } catch (e) {}
-        // 輕微壓暗，讓上面的原圖更突出
-        ctx.fillStyle = 'rgba(0,0,0,0.18)';
-        ctx.fillRect(pos.x, pos.y, cell, cell);
-        ctx.restore();
-      }
-
       // 圓角套用在「照片本身」，不是格子
       ctx.save();
       ctx.beginPath();
@@ -640,8 +662,7 @@ route();
     ctx.closePath();
   }
 
-  [gapInput, bgInput, blurBgInput, radiusInput, sizeSelect].forEach(el => {
-    if (!el) return;
+  [gapInput, bgInput, radiusInput, sizeSelect].forEach(el => {
     el.addEventListener('input', draw);
     el.addEventListener('change', draw);
   });
