@@ -117,7 +117,9 @@ ol.steps em{display:block;font-style:normal;color:var(--blue);font-weight:600;fo
 .fee small{color:var(--sub);font-size:.72rem;margin-right:3px}
 .fee tfoot td{font-weight:700;border-bottom:0}
 #ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:40;transform:translateX(-50%);background:var(--cell);color:var(--blue);border-radius:99px;padding:8px 16px;font-size:.85rem;font-weight:600;white-space:nowrap;box-shadow:0 2px 12px rgba(0,0,0,.25);pointer-events:none}
-html.standalone,html.standalone body{overscroll-behavior-y:contain}
+html,body{overscroll-behavior-y:contain}
+.title{font-weight:700;text-align:left;min-height:44px}
+.title span{color:var(--blue);font-size:.7em}
 .flight{padding:12px 16px}
 .flight small{font-size:.76rem;font-weight:600;color:var(--sub)}
 .flight div{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -437,7 +439,7 @@ function infoPage(){
   const flight = (day, no, from, t1, to, t2) =>
     `<div class="flight"><small>${day}・星宇 ${no}</small><div><p><b>${t1}</b>${from}</p><i>→</i><p><b>${t2}</b>${to}</p></div></div>`;
   const item = (icon, title, sub) => `<div class="card flat"><span class="ico">${icon}</span><span class="head"><b>${title}</b><span>${sub}</span></span></div>`;
-  return `<p class="over">${status}</p><h1>日本東北家族慢旅</h1>
+  return `<p class="over">${status}</p><h1><button class="title" data-reload aria-label="日本東北家族慢旅，點一下更新頁面">日本東北家族慢旅 <span aria-hidden="true">↻</span></button></h1>
     <p class="meta">2027/8/17（二）～8/24（二）・8 天 7 晚・v3.2・更新 12/29</p>
     ${todayN?`<button class="btn today-btn" data-go="d${todayN}">看今天的行程</button>`:''}
     ${sec('航班（當地時間）')}`
@@ -469,7 +471,8 @@ function infoPage(){
       card('🌤','天氣與穿著','山區與夜晚較涼',
         p('白天市區偏熱，山區與夜晚明顯涼。長輩帶一件薄外套。')
         + p('出發前再查：<a target="_blank" rel="noopener noreferrer" href="https://www.jma.go.jp/bosai/forecast/">日本氣象廳預報 ↗</a>'))
-    + card('📦','出門確認','護照、手機、行動電源、薄外套', p('其他忘了，現場都能買。')));
+    + card('📦','出門確認','護照、手機、行動電源、薄外套', p('其他忘了，現場都能買。')))
+  + `<p class="meta" style="text-align:center;margin-top:16px">點上方標題可更新・版本 ${BUILD.slice(4,6)}/${BUILD.slice(6,8)} ${BUILD.slice(8,10)}:${BUILD.slice(10)}</p>`;
 }
 
 function guidePage(){
@@ -542,7 +545,8 @@ function setElder(on){
 document.addEventListener('click', e=>{
   const b = e.target.closest('button');
   if(!b) return;
-  if(b.dataset.ja){ $('#showja').textContent=b.dataset.ja; $('#showzh').textContent=b.dataset.zh; $('#show').showModal(); }
+  if(b.dataset.reload!==undefined) reloadLatest();
+  else if(b.dataset.ja){ $('#showja').textContent=b.dataset.ja; $('#showzh').textContent=b.dataset.zh; $('#show').showModal(); }
   else if(b.id==='showclose') $('#show').close();
   else if(b.dataset.go) go(b.dataset.go);
   else if(b.dataset.tab) go(b.dataset.tab==='day' ? 'd'+(todayN||lastDay) : b.dataset.tab);
@@ -560,7 +564,7 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkDa
 setInterval(checkDate, 60000);
 
 // 自動更新：主畫面捷徑常卡舊快取。向伺服器要最新版，版號不同就重新載入（改版時 BUILD 要跟著改）
-const BUILD = '202612291535';
+const BUILD = '202612291545';
 async function checkUpdate(){
   if(!location.protocol.startsWith('http') || document.hidden) return;
   try{
@@ -576,41 +580,46 @@ async function checkUpdate(){
 document.addEventListener('visibilitychange', checkUpdate);
 window.addEventListener('pageshow', checkUpdate);
 
-// 下拉更新：只在「主畫面開啟」時啟用，一般瀏覽器用內建的就好
-if(matchMedia('(display-mode: standalone)').matches || navigator.standalone){
-  document.documentElement.classList.add('standalone');
-  const PULL = 90, tip = $('#ptr');
-  let x0=0, y0=null, dist=0, busy=false;
-  const show = t => { tip.textContent=t; tip.hidden=!t; };
-  addEventListener('touchstart', e=>{
-    y0 = (!busy && e.touches.length===1 && window.scrollY<=0 && !$('#show').open) ? e.touches[0].clientY : null;
-    if(y0!==null) x0 = e.touches[0].clientX;
-    dist=0;
-  },{passive:true});
-  addEventListener('touchmove', e=>{
-    if(y0===null) return;
-    const dy=e.touches[0].clientY-y0, dx=Math.abs(e.touches[0].clientX-x0);
-    dist = (dy>dx && window.scrollY<=0) ? dy : 0;
-    show(dist>30 ? (dist>PULL?'放開就更新':'↓ 下拉更新') : '');
-  },{passive:true});
-  addEventListener('touchcancel', ()=>{ y0=null; show(''); });
-  addEventListener('touchend', async ()=>{
-    if(y0===null) return;
-    y0=null;
-    if(dist<=PULL) return show('');
-    busy=true; show('更新中…');
-    try{   // 先確認連得到，離線時不重載，避免變成空白頁
+// 下拉更新與更新按鈕（不判斷開啟方式：安卓桌面捷徑不一定算「主畫面模式」）
+const PULL = 90, tip = $('#ptr');
+let x0=0, y0=null, dist=0, busy=false;
+const show = t => { tip.textContent=t; tip.hidden=!t; };
+async function reloadLatest(){
+  if(busy) return;
+  busy=true; show('更新中…');
+  try{   // 先確認連得到，離線時不重載，避免變成空白頁
+    if(location.protocol.startsWith('http')){
       const res = await fetch(location.pathname,{cache:'reload'});
       if(!res.ok) throw 0;
       const q = new URLSearchParams(location.search);
       q.set('v', Date.now());
       location.replace(location.pathname+'?'+q+location.hash);
-    }catch(e){
-      show('沒有網路，先用目前版本');
-      setTimeout(()=>{ show(''); busy=false; }, 2000);
-    }
-  });
+    } else location.reload();
+  }catch(e){
+    show('沒有網路，先用目前版本');
+    setTimeout(()=>{ show(''); busy=false; }, 2000);
+  }
 }
+addEventListener('touchstart', e=>{
+  y0 = (!busy && e.touches.length===1 && window.scrollY<=0 && !$('#show').open) ? e.touches[0].clientY : null;
+  if(y0!==null) x0 = e.touches[0].clientX;
+  dist=0;
+},{passive:true});
+addEventListener('touchmove', e=>{
+  if(y0===null) return;
+  const dy=e.touches[0].clientY-y0, dx=Math.abs(e.touches[0].clientX-x0);
+  dist = (dy>dx && window.scrollY<=0) ? dy : 0;
+  show(dist>30 ? (dist>PULL?'放開就更新':'↓ 下拉更新') : '');
+},{passive:true});
+addEventListener('touchcancel', ()=>{ if(y0!==null && dist>PULL) reloadLatest(); else if(!busy) show(''); y0=null; });
+addEventListener('touchend', e=>{
+  if(y0===null) return;
+  // 有些瀏覽器手勢中途不送 touchmove，所以放手時再用終點算一次
+  const t=e.changedTouches[0], dy=t.clientY-y0;
+  dist = (dy>Math.abs(t.clientX-x0) && window.scrollY<=0) ? dy : 0;
+  y0=null;
+  if(dist>PULL) reloadLatest(); else show('');
+});
 
 let saved=false; try{saved=localStorage.getItem('tohoku-elder')==='1'}catch(e){}
 setElder(saved);
