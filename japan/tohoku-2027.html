@@ -179,6 +179,7 @@ details.card[open]>.body{background:var(--cell)}
 .body .note{border-left:3px solid var(--sep);border-radius:4px 10px 10px 4px}
 .body .note.warn{border-left-color:var(--red)}
 .body .note.tip{border-left-color:var(--yellow)}
+.body .ask b{user-select:text}
 .body .ask{border:1.5px solid var(--blue);background:var(--cell)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -262,6 +263,13 @@ const hotel = (k, when='住宿') => { const h=HOTELS[k];
     {time:when, color:'var(--teal)'});
 };
 
+/* ---------- 藏王包車備註（訂車時貼給業者，當天給司機看） ---------- */
+const ZAO_JA = '当日朝、御釜が濃霧で見えない場合は、蔵王酪農センター・遠刈田温泉・白石城のコースに変更をお願いします。走行距離は同等以下です。';
+const ZAO_ZH = '當天早上御釜濃霧看不到時，改跑酪農中心、遠刈田、白石城，里程同等以下。';
+const zaoNote = () => card('📝','訂包車要寫進備註','先講好，當天不用跟司機談',
+  `<button class="ask" data-ja="${ZAO_JA}" data-zh="${ZAO_ZH}"><b lang="ja">${ZAO_JA}</b><span>${ZAO_ZH}</span></button>`
+  + `<button class="btn" style="width:100%" data-copy="${ZAO_JA}">📋 複製日文</button>`, {color:'var(--blue)'});
+
 /* ---------- 每日行程 ---------- */
 const DAYS = [
  {md:'8/17', w:'二', title:'台灣 → 仙台', tags:['🚶 步數低','🧠 中（移動日）','🛏 宿仙台'],
@@ -296,17 +304,22 @@ const DAYS = [
   ],
   goal:['搭到松島遊船','小朋友買到東西','長輩有休息到']},
 
- {md:'8/19', w:'四', title:'藏王御釜包車', charter:true, tags:['🚶 步數中','🚌 包車','🛏 宿仙台'],
-  alert:'🧳 今晚整理行李：大行李明早寄放飯店，只帶小包去青森',
+ {md:'8/19', w:'四', title:'藏王包車・晴霧雙版本', charter:true, tags:['🚶 步數中','🚌 包車','🛏 宿仙台'],
+  alert:'📷 08:00 看御釜即時影像，A 或 B 二選一（包車不取消）｜🧳 今晚整理行李，明早寄放大行李',
   events:[
-   card('🏔','藏王御釜・藏王溫泉','Klook 包車 8 小時',
-     p('包車上山，藏王溫泉午餐。')
-     + note('ok',list(['山上看天氣，雲霧大就改溫泉街散策','長輩走平緩路段，累了隨時上車']))
+   card('📷','08:00 看御釜即時影像','看得到走 A，起霧走 B',
+     p('08:30 仙台出發，出發前決定。')
+     + '<a class="btn" target="_blank" rel="noopener noreferrer" href="https://www.town.zao.miyagi.jp/webcamera.html">📷 蔵王町ライブカメラ（官方）</a>',{time:'早上',color:RED}),
+   card('☀️','A 晴天版','藏王御釜・遠刈田溫泉',
+     rows([['08:30','仙台出發'],['上午','藏王御釜，觀景台停留約 1 小時'],['中午','遠刈田溫泉午餐、足湯'],['下午','回仙台，商店街自由逛'],['15:30','回飯店休息']])
      + note('warn','⚠ 山上比市區涼，外套帶著。')
-     + nav('Zao Onsen','藏王導航'),{time:'上午出發',color:RED}),
-   card('🌆','傍晚回仙台','晚餐、打包','',{time:'傍晚'}),
+     + nav('蔵王 御釜','御釜導航'),{color:'var(--orange)'}),
+   card('🌫','B 起霧版','酪農中心・遠刈田・白石城',
+     rows([['08:30','仙台出發'],['上午','藏王酪農中心：起司工廠、冰淇淋、伴手禮'],['中午','遠刈田溫泉老街、足湯、午餐'],['下午','白石城拍照，白石溫麵點心'],['15:30','回仙台，商店街自由逛']])
+     + nav('蔵王酪農センター','酪農中心導航') + nav('白石城','白石城導航'),{color:'var(--teal)'}),
+   zaoNote(),
   ],
-  goal:['藏王走一趟','小包打包好']},
+  goal:['看影像選 A 或 B','小包打包好']},
 
  {md:'8/20', w:'五', title:'仙台 → 青森', tags:['🚶 步數低','🚄 新幹線','🛏 宿青森'],
   alert:'🧳 大行李寄放 Dormy Inn（待確認），只帶小包',
@@ -419,7 +432,7 @@ const SHEETS = {
     + card('🧒','小朋友購物地圖','各城市去哪逛',rows([['仙台','S-PAL、Parco、Loft、Hands、Don Quijote、Bic Camera、Yodobashi'],['青森','A-FACTORY、ASPAM、睡魔之家'],['弘前','蘋果派任務、弘前城拍照'],['松島','遊船、烤魚板體驗、商店街'],['秋保','秋保里中心']]),{color:PINK})],
   traffic: ['🚌 交通與預算', () =>
     card('🚌','包車','藏王、奧入瀨、去機場',
-      rows([['8/19','藏王御釜，Klook 8 小時'],['8/21','奧入瀨，Klook 8 小時，預留超時費'],['8/24','13:00 瑞鳳 → 仙台機場']])
+      rows([['8/19','藏王（晴／霧雙版本），Klook 8 小時'],['8/21','奧入瀨，Klook 8 小時，預留超時費'],['8/24','13:00 瑞鳳 → 仙台機場']])
       + p('藏王＋奧入瀨兩天，每人約 6,400（10 人，中巴估算）或 6,277（7 人）台幣。機場段約 1,800／1,714。'),{color:RED})
     + card('🚆','自己搭車時間','D1、2、4、6',
       rows([['D1 仙台空港','Access 線約 25 分鐘到仙台站'],['D2 松島海岸','仙石線單程約 40 分鐘'],['D4 青森','新幹線約 1.5 小時＋奧羽本線約 5 分鐘'],['D6 弘前','青森→弘前約 45 分鐘'],['D6 回仙台','弘前→新青森約 40 分鐘＋新幹線約 1.5 小時'],['D7 秋保','免費接駁車']]))],
@@ -495,13 +508,13 @@ document.addEventListener('toggle', e=>{
 function infoPage(){
   const left = Math.round((Date.parse('2027-08-17') - Date.parse(today))/864e5);
   const status = todayN ? `旅程第 ${todayN} 天` : left>0 ? `距離出發還有 ${left} 天` : '旅程圓滿完成';
-  const plan = ['抵達仙台，晚餐早休息','松島遊船、瑞巖寺','藏王御釜包車','大行李寄放，新幹線去青森',
+  const plan = ['抵達仙台，晚餐早休息','松島遊船、瑞巖寺','藏王包車（晴／霧雙版本）','大行李寄放，新幹線去青森',
     '奧入瀨溪流包車','弘前，回仙台寄大行李','仙台採買，接駁去秋保瑞鳳','秋保散步，包車往機場返台'];
   const flight = (day, no, from, t1, to, t2) =>
     `<div class="flight"><small>${day}・星宇 ${no}</small><div><p><b>${t1}</b>${from}</p><i>→</i><p><b>${t2}</b>${to}</p></div></div>`;
   const item = (icon, title, sub) => `<div class="card flat"><span class="ico">${icon}</span><span class="head"><b>${title}</b><span>${sub}</span></span></div>`;
   return `<p class="over">${status}</p><h1><button class="title" data-reload aria-label="日本東北家族慢旅，點一下更新頁面">日本東北家族慢旅 <span aria-hidden="true">↻</span></button></h1>
-    <p class="meta">2027/8/17（二）～8/24（二）・8 天 7 晚・v3.2・更新 12/29</p>
+    <p class="meta">2027/8/17（二）～8/24（二）・8 天 7 晚・v3.3・更新 12/29</p>
     ${todayN?`<button class="btn today-btn" data-go="d${todayN}">看今天的行程</button>`:''}
     <div style="height:16px"></div>`
   + stack(fold('flight','✈️','航班','8/17 11:35 去・8/24 17:20 回',flight('8/17 去程','JX862','桃園','11:35','仙台','16:00') + flight('8/24 回程','JX863','仙台','17:20','桃園','20:10')
@@ -516,10 +529,10 @@ function infoPage(){
        [7,'3','8/23｜小包搭接駁','大行李在瑞鳳等','14:00 仙台駅東口上車。到瑞鳳櫃台確認行李到了。'],
        [8,'4','8/24｜寄櫃台，13:00 上車','直達仙台機場','10:00 退房後寄櫃台（待確認），13:00 包車直達機場。']]
       .map(([d,i,t,sub,more])=>card(i,t,sub,p(more)+`<button class="btn today-btn" data-go="d${d}">看第 ${d} 天完整行程 ›</button>`)).join(''))
-  + fold('todo','⚠️','訂房時要確認','4 件事',item('👥','總人數','影響包車車型與房間數')
+  + fold('todo','⚠️','訂房時要確認','4 件事＋包車備註',item('👥','總人數','影響包車車型與房間數')
       + item('🧳','Dormy Inn 寄放大行李','8/20 早上～8/22 晚上，跨 2 晚')
       + item('📦','瑞鳳代收宅急便','8/23 送達；8/24 退房後保管到 13:00')
-      + item('🚌','瑞鳳 14:00 接駁','訂房時一起約，人多怕滿'))
+      + item('🚌','瑞鳳 14:00 接駁','訂房時一起約，人多怕滿') + zaoNote())
   + fold('cost','💰','交通與預算','每人約 55,600（10 人）',item('🚌','包車','8/19 藏王、8/21 奧入瀨、8/24 去機場') + item('🚄','新幹線','8/20、8/22，要買車票')
       + card('🎫','車票與 Suica','哪段刷卡、哪段買票', SHEETS.tickets[1]())
       + feeCard())
@@ -609,7 +622,12 @@ document.addEventListener('click', e=>{
   const onHome = $('[data-tab="info"]').getAttribute('aria-current')==='page';
   if(onHome && (b.dataset.go||b.dataset.tab)){ homeY = window.scrollY; fromHome = /^d\d/.test(b.dataset.go||''); }
   else if(b.dataset.tab || b.classList.contains('date') || b.dataset.go==='info') fromHome=false;
-  if(b.dataset.reload!==undefined) reloadLatest();
+  if(b.dataset.copy){
+    const done = t => { b.textContent=t; setTimeout(()=>b.textContent='📋 複製日文',2000); };
+    (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.copy) : Promise.reject())
+      .then(()=>done('✓ 已複製'), ()=>done('無法複製，請長按上方文字'));
+  }
+  else if(b.dataset.reload!==undefined) reloadLatest();
   else if(b.dataset.ja){ $('#showja').textContent=b.dataset.ja; $('#showzh').textContent=b.dataset.zh; $('#show').showModal(); }
   else if(b.id==='showclose') $('#show').close();
   else if(b.dataset.go) go(b.dataset.go);
@@ -628,7 +646,7 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkDa
 setInterval(checkDate, 60000);
 
 // 自動更新：主畫面捷徑常卡舊快取。向伺服器要最新版，版號不同就重新載入（改版時 BUILD 要跟著改）
-const BUILD = '202612291620';
+const BUILD = '202612292015';
 async function checkUpdate(){
   if(!location.protocol.startsWith('http') || document.hidden) return;
   try{
