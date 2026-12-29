@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="東北之旅">
+<title>2027 東北之旅</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:#f2f2f7;--cell:#fff;--fill:rgba(118,118,128,.12);--sep:rgba(60,60,67,.18);--text:#000;--sub:#636366;
+  --bar:rgba(249,249,249,.86);--blue:#0066cc;--red:#d70015;--green:#1e7b34;--orange:#b25000;--pink:#c4177a;--yellow:#8a6100}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#000;--cell:#1c1c1e;--fill:rgba(118,118,128,.28);--sep:rgba(84,84,88,.65);--text:#fff;--sub:#aeaeb2;
+  --bar:rgba(22,22,23,.86);--blue:#409cff;--red:#ff6961;--green:#30d158;--orange:#ffb340;--pink:#ff6ab4;--yellow:#ffd426}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:17px}
+html.elder{font-size:21px}
+body{margin:0;background:var(--bg);color:var(--text);line-height:1.55;
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro TC','PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+[hidden]{display:none!important}
+
+/* 導覽列：永遠告訴你在哪裡 */
+.top{position:sticky;top:0;z-index:20;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  padding-top:env(safe-area-inset-top);border-bottom:.5px solid var(--sep)}
+.navbar{display:grid;grid-template-columns:5.2rem 1fr 5.2rem;align-items:center;max-width:680px;margin:auto;min-height:48px;padding:0 8px}
+.navbar button{color:var(--blue);min-height:44px;padding:0 8px;font-size:.95rem;white-space:nowrap}
+#left{justify-self:start}
+#elder{justify-self:end}
+#elder[aria-pressed=true]{font-weight:700}
+#where{text-align:center;font-weight:600;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dates{display:flex;overflow-x:auto;scrollbar-width:none;max-width:680px;margin:auto;padding:0 4px 8px}
+.dates::-webkit-scrollbar{display:none}
+.date{flex:1 0 2.1rem;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.68rem;color:var(--sub);line-height:1.3}
+.date b{width:2.1rem;height:2.1rem;border-radius:50%;display:grid;place-items:center;font-size:1.05rem;font-weight:500;color:var(--text)}
+.date i{width:5px;height:5px;border-radius:50%}
+.date.charter i{background:var(--red)}
+.date.today b{color:var(--red);font-weight:700}
+.date[aria-current=date] b{background:var(--blue);color:#fff;font-weight:700}
+@media(prefers-color-scheme:dark){.date[aria-current=date] b{color:#000}}
+
+main{max-width:680px;margin:auto;padding:8px 16px calc(84px + env(safe-area-inset-bottom))}
+h1{font-size:2rem;line-height:1.25;margin:8px 4px 4px;letter-spacing:-.01em}
+.over{margin:12px 4px 0;font-size:.85rem;font-weight:600;color:var(--sub)}
+.meta{margin:0 4px;color:var(--sub);font-size:.9rem}
+.banner{margin-top:14px;background:var(--cell);border-radius:12px;padding:12px 16px;font-weight:600;font-size:.95rem}
+.sec{display:flex;justify-content:space-between;align-items:flex-end;margin:24px 4px 7px;font-size:.85rem;font-weight:600;color:var(--sub)}
+.sec button{color:var(--blue);font-weight:400;min-height:32px;padding:0 4px}
+
+/* 分組清單 */
+.group{background:var(--cell);border-radius:12px;overflow:hidden}
+.group>*+*{border-top:.5px solid var(--sep)}
+.row,.card>summary,.card.flat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;list-style:none;padding:11px 16px;min-height:60px;cursor:pointer}
+.card.flat{cursor:default}
+summary::-webkit-details-marker{display:none}
+.ico{flex:none;width:2.1rem;height:2.1rem;border-radius:9px;background:var(--fill);display:grid;place-items:center;font-size:1.15rem}
+.head{flex:1;min-width:0}
+.head small{display:block;color:var(--c,var(--sub));font-size:.76rem;font-weight:600}
+.head b{display:block;font-weight:600;line-height:1.4}
+.head span{display:block;color:var(--sub);font-size:.82rem}
+.card>summary::after,.row::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);opacity:.6;transform:rotate(45deg);transition:transform .2s}
+.row::after{transform:rotate(-45deg)}
+.card[open]>summary::after{transform:rotate(225deg)}
+.body{padding:0 16px 14px;font-size:.92rem}
+.body p{margin:10px 0 0}
+.body .card{background:var(--fill);border-radius:10px;margin-top:10px}
+.body .card>summary,.body .card.flat{padding:10px 12px}
+.body .card .body{padding:0 12px 12px}
+
+.note{border-radius:10px;padding:10px 12px;margin-top:10px;background:var(--fill)}
+.note.warn{color:var(--red)}
+.note.tip{color:var(--yellow)}
+.body>.note:first-child{margin-top:0}
+main>.note,main>.card,.pad>.card,.pad>.note,.pad>.rows{background:var(--cell);border-radius:12px;margin-top:10px}
+.pad>.rows{padding:0 16px;margin:0}
+ul{margin:6px 0 0;padding-left:1.2em}
+.rows>div{display:flex;gap:12px;padding:10px 0}
+.rows>div+div{border-top:.5px solid var(--sep)}
+.rows b{flex:none;width:6.4em;font-weight:600}
+.rows span{color:var(--sub)}
+ol.steps{list-style:none;margin:4px 0 0;padding:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 36px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--blue);color:var(--cell);font-weight:700;display:grid;place-items:center;font-size:.76rem}
+ol.steps li:not(:last-child)::after{content:'';position:absolute;left:11px;top:28px;bottom:4px;width:2px;background:var(--sep)}
+ol.steps b{font-weight:600}
+ol.steps span{display:block;color:var(--sub);font-size:.86rem}
+.btn{display:flex;justify-content:center;align-items:center;min-height:46px;margin-top:12px;border-radius:12px;background:var(--fill);color:var(--blue);text-decoration:none;font-weight:600}
+.pager{display:flex;gap:10px;margin-top:24px}
+.pager button{flex:1;background:var(--cell);border-radius:12px;min-height:54px;color:var(--blue);font-size:.9rem;line-height:1.35;padding:6px}
+
+/* 底部分頁列 */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;max-width:160px;min-height:54px;color:var(--sub);font-size:.66rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button[aria-current=page]{color:var(--blue);font-weight:600}
+[lang=ja]{font-family:-apple-system,'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',sans-serif}
+ol.steps .sign{display:block;font-size:1.08rem;font-weight:700}
+ol.steps em{display:block;font-style:normal;color:var(--blue);font-weight:600;font-size:.9rem}
+.asklabel{font-size:.8rem;font-weight:600;color:var(--sub);margin-top:14px!important}
+.ask{display:block;width:100%;text-align:left;background:var(--fill);border-radius:10px;padding:10px 12px;margin-top:8px}
+.ask b{display:block;color:var(--blue);font-weight:600}
+.ask span{display:block;font-size:.82rem;color:var(--sub)}
+#show{width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border:0;padding:32px 24px;background:var(--cell);color:var(--text);text-align:center}
+#show[open]{display:flex;flex-direction:column;justify-content:center;gap:16px}
+#showja{font-size:2rem;font-weight:700;line-height:1.6;margin:0;word-break:auto-phrase}
+#showzh{color:var(--sub);margin:0}
+#showclose{margin-top:24px;min-height:50px;border-radius:12px;background:var(--fill);color:var(--blue);font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="navbar"><button id="left" style="grid-column:1;grid-row:1" hidden></button><div id="where" style="grid-column:2;grid-row:1" aria-live="polite"></div><button id="elder" style="grid-column:3;grid-row:1" aria-pressed="false">大字</button></div>
+  <nav class="dates" id="dates" aria-label="日期"></nav>
+</header>
+<main id="main"></main>
+<dialog id="show"><p lang="ja" id="showja"></p><p id="showzh"></p><button id="showclose">關閉</button></dialog>
+<nav class="tabbar">
+  <button data-tab="day"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>行程</button>
+  <button data-tab="info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>總覽</button>
+  <button data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>指南</button>
+</nav>
+
+<script>
+/* ---------- 小工具 ---------- */
+const card = (icon, title, sub, body, {time='', color=''}={}) => {
+  const style = color?` style="--c:${color}"`:'';
+  const head = `<span class="ico">${icon}</span><span class="head">${time?`<small>${time}</small>`:''}<b>${title}</b>${sub?`<span>${sub}</span>`:''}</span>`;
+  // 沒有細節的項目不做成可展開
+  return body ? `<details class="card"${style}><summary>${head}</summary><div class="body">${body}</div></details>`
+              : `<div class="card flat"${style}>${head}</div>`;
+};
+const note = (kind, html) => `<div class="note ${kind}">${html}</div>`;
+const p = html => `<p>${html}</p>`;
+const list = a => `<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+const rows = a => `<div class="rows">${a.map(([k,v])=>`<div><b>${k}</b><span>${v}</span></div>`).join('')}</div>`;
+const nav = (q, label) => `<a class="btn" target="_blank" rel="noopener noreferrer" href="https://maps.google.com/?q=${encodeURIComponent(q)}">🗺 ${label}</a>`;
+const ja = t => `<span lang="ja">${t}</span>`;
+// steps: [日文看板, 中文, 怎麼做]；asks: [日文, 中文] 可放大給站員看
+const train = (title, sub, steps, tip, asks=[]) => card('🚆', title, sub,
+  `<ol class="steps">${steps.map(([j,z,d])=>`<li><b class="sign" lang="ja">${j}</b><em>${z}</em>${d?`<span>${d}</span>`:''}</li>`).join('')}</ol>`
+  + (tip?note('tip','💡 '+tip):'')
+  + (asks.length?`<p class="asklabel">問路：點一下放大，拿給站員看</p>`+asks.map(([j,z])=>
+      `<button class="ask" data-ja="${j}" data-zh="${z}"><b lang="ja">${j}</b><span>${z}</span></button>`).join(''):''));
+const RED='var(--red)', GREEN='var(--green)', PINK='var(--pink)', ORANGE='var(--orange)';
+
+/* ---------- 共用資料 ---------- */
+const FOOD = [
+  ['仙台','牛舌、毛豆奶昔、毛豆麻糬、笹かま魚板','D8 在仙台站集中買：萩の月、毛豆點心、牛舌風味零食'],
+  ['松島','牡蠣、烤魚板、星鰻飯','現場吃為主，烤魚板體驗邊玩邊吃'],
+  ['銀山','咖哩麵包、布丁（現場吃）','16:00 先逛先買，約 18:00 店陸續關門'],
+  ['青森','のっけ丼海鮮自選丼、蘋果派、蘋果汁、味噌咖哩牛奶拉麵','蘋果汁、蘋果派、睡魔圖案小物、津輕玻璃'],
+  ['弘前','蘋果派巡禮、津輕蕎麥、イガメンチ炸魷魚餅','蘋果派當天吃，別囤太多'],
+];
+const foodCards = () => FOOD.map(([c,eat,buy])=>card('🍜', c, eat.split('、').slice(0,2).join('、')+'…',
+  p('<b>吃</b>：'+eat)+p('<b>買</b>：'+buy), {color:ORANGE})).join('')
+  + note('warn','⚠ 含肉製品真空包不能帶回台灣；短保存期限菓子在日本現場吃，不要帶回來。');
+
+/* ---------- 每日行程 ---------- */
+const DAYS = [
+ {md:'8/17', w:'二', title:'台灣 → 仙台', tags:['🚶 步數低','🧠 中（移動日）','🍜 仙台站周邊'],
+  events:[
+   card('✈️','台灣 → 仙台','飛行約 3.5～4 小時',p('星宇航空主選，含 <b>23kg</b> 行李。'),{time:'出發日'}),
+   card('🏨','機場 → Dormy Inn 仙台站前','Access 線約 25 分鐘，不用換車',
+     p('仙台站步行 5 分鐘，有天然溫泉大浴場，長輩可以泡湯放鬆。')
+     + train('機場到飯店，一步步','仙台空港 → 仙台',[
+       ['仙台空港駅','仙台機場站','領完行李到 2 樓，走聯絡通道。看板找「仙台空港アクセス線」（機場鐵路）。'],
+       ['仙台方面','往仙台的方向','約 25 分鐘（快速車更快），直達不用換車。'],
+       ['仙台駅','仙台站下車','出「改札」（剪票口）後往飯店走。']],
+       '第一天只求平安到飯店。行李重就分批坐，不要硬扛。',
+       [['仙台駅へ行きたいです。どの電車ですか？','我想去仙台站，請問搭哪班車？']])
+     + note('food','🍽 晚餐：仙台站周邊牛舌隨意吃，第一天不排隊。'),{time:'抵達後・自己搭車'}),
+  ],
+  goal:['抵達飯店','完成 Check-in','吃到晚餐','早點休息']},
+
+ {md:'8/18', w:'三', title:'仙台市區自由日', tags:['🚶 步數中','🧠 低','🍜 邊走邊吃'],
+  alert:'💡 明後天連續包車，今天別走太累',
+  events:[
+   card('🛍','商店街逛街、買東西','小朋友的主場',
+     note('','<b>👴 長輩</b>'+list(['睡到自然醒','累了進咖啡廳坐','不想逛就回飯店']))
+     + note('kids','<b>🧒 小朋友開心區</b>'+list(['商店街、扭蛋、伴手禮','毛豆甜點試試看','S-PAL、Parco、Loft、Hands、Don Quijote、Bic Camera、Yodobashi 慢慢挑'])),{time:'全天',color:GREEN}),
+   train('選項：松島來回','仙石線・單程約 40 分鐘',[
+     ['仙石線（地下ホーム）','仙石線，月台在地下','在仙台站內找藍色「仙石線」指標往下走。'],
+     ['石巻方面','往石卷方向','搭這個方向的車。'],
+     ['松島海岸駅','松島海岸站下車','約 40 分鐘。注意不是「松島駅」。出站步行約 5 分鐘到遊船碼頭、五大堂。'],
+     ['仙台・あおば通方面','回程：往仙台方向','約 40 分鐘回仙台站。']],
+     '長輩不想去就留在仙台休息，小朋友想去就出門，不綁全團。',
+     [['松島海岸へ行きたいです。何番線ですか？','我想去松島海岸，請問幾號月台？']]),
+  ],
+  goal:['逛到商店街','小朋友買到東西','長輩有休息到']},
+
+ {md:'8/19', w:'四', title:'藏王包車一日', charter:true, tags:['🚶 步數中','🧠 低','🚌 包車'],
+  events:[
+   card('🏔','藏王山景・溫泉街','上午出發，不用太早',
+     p('車上都是坐著休息。')
+     + note('ok',list(['山上看天氣，雲霧大就改溫泉街散策','長輩走平緩路段，累了隨時上車','小朋友在溫泉街吃吃喝喝']))
+     + note('warn','⚠ 山上比市區涼，外套帶著。不要拚完所有點。')
+     + nav('Zao Onsen','藏王導航'),{time:'上午出發',color:RED}),
+   card('🌆','回仙台・晚餐休息','今晚早點睡',p('明天銀山是夜間行程。'),{time:'傍晚'}),
+  ],
+  goal:['藏王走一趟','平安回仙台']},
+
+ {md:'8/20', w:'五', title:'銀山溫泉夜景', charter:true, tags:['🚶 步數低～中','🧠 低','🌙 重頭戲'],
+  alert:'⏰ 14:00 準時集合上車｜🛍 16:00 先買，18:00 關店',
+  events:[
+   card('☕','仙台逛街（自由參加）','想逛就逛，想睡就睡',p('長輩睡到中午再集合。'),{time:'上午',color:GREEN}),
+   card('🚌','包車前往銀山溫泉','車程約 2 小時',p('車上休息。')+nav('Ginzan Onsen','銀山溫泉導航'),{time:'14:00 → 16:00',color:RED}),
+   card('🍮','先休息、吃點心、先買','不是直接走',
+     p('先找咖啡廳坐一下。咖哩麵包、布丁趁店還開著先買。')
+     + note('kids','<b>🧒 小朋友先買任務</b>：抵達先逛商店買紀念品，不要等天黑。'),{time:'16:00',color:RED}),
+   card('📸','老街散步・拍照','約 500 公尺，有免費足湯',
+     p('慢慢走、隨時進店坐。')
+     + rows([['16～18 點','最熱鬧'],['18:00','商店陸續拉鐵門'],['18:30～19:30','夜景最美'],['20:00 後','安靜了']])
+     + note('food','🍽 <b>伊豆之華</b>二樓看街景，晚餐需電話預約 <a href="tel:0237-28-2036">0237-28-2036</a>，要先確認；訂不到就天黑前吃蕎麥輕食。'),{time:'16:30 → 18:30',color:RED}),
+   card('🏮','黃昏 → 煤氣燈全亮','19:20 上車',p('多看一段全黑的煤氣燈。'),{time:'18:45 → 19:20',color:RED}),
+   card('🏨','包車回仙台','21:20 到飯店','',{time:'19:20 → 21:20',color:RED}),
+  ],
+  goal:['白天街道','黃昏','夜景','21:20 回到飯店']},
+
+ {md:'8/21', w:'六', title:'仙台 → 青森', tags:['🚶 步數低','🧠 中（換城市）','🚄 新幹線'],
+  events:[
+   train('仙台到青森，一步步','新幹線約 1.5 小時，換車一次',[
+     ['新幹線 指定席券売機／みどりの窓口','售票機／人工售票櫃台','「はやぶさ」是「全車指定席」（沒有自由座），一定要先劃位。'],
+     ['はやぶさ　新青森方面','隼號，往新青森方向','月台電子看板找「はやぶさ」和「新青森」或「新函館北斗」。'],
+     ['号車・番・座席','車廂號・座位號','照車票上的車廂號排隊。大行李放車廂端或座位上方。'],
+     ['新青森駅　在来線のりかえ','新青森站，換一般鐵路','下車後跟著「奥羽本線」指標走。'],
+     ['奥羽本線　青森方面','往青森方向','約 5 分鐘到「青森駅」。']],
+     '慢慢走不要趕。行李上車前先確認。',
+     [['新青森まで、指定席をお願いします。','請給我到新青森的指定席。（人數用手指比）'],
+      ['青森駅へ行く電車はどこですか？','請問往青森站的電車在哪裡？']]),
+   card('🏨','JAL City 青森 Check-in','周邊散策，不排主景點',
+     p('青森站步行 6 分鐘，房間 23 平方公尺較大。先安頓，再到車站周邊走走、吃晚餐。')
+     + note('food','🍜 のっけ丼海鮮自選丼、蘋果派、蘋果汁、味噌咖哩牛奶拉麵')
+     + note('kids','<b>🧒 先記下來</b>：A-FACTORY、ASPAM、睡魔之家商店，D7 慢慢逛。'),{time:'抵達後',color:GREEN}),
+  ],
+  goal:['平安抵達青森','行李都到']},
+
+ {md:'8/22', w:'日', title:'奧入瀨包車一日', charter:true, tags:['🚶 步數中','🧠 低','🌿 溪流'],
+  alert:'👟 步道濕滑，穿好走的鞋',
+  events:[
+   card('🌿','奧入瀨溪流','只走平緩短段',
+     p('包車直達。')+note('ok',list(['溪流與瀑布，慢慢看','想走多走一點，不想走的在休息點等','中途補水、吃點心']))
+     + nav('Oirase Gorge','奧入瀨導航'),{time:'上午出發',color:RED}),
+   card('🌆','回青森・晚餐休息','','',{time:'傍晚'}),
+  ],
+  goal:['奧入瀨走一趟','平安回青森']},
+
+ {md:'8/23', w:'一', title:'青森自由日', tags:['🚶 步數自選','🧠 低','🍎 自由'],
+  events:[
+   card('🛍','市場、商店街，或休息','當天早上再決定',
+     note('','<b>👴 長輩</b>'+list(['睡飽再出門','近的點慢慢逛','累了就回飯店']))
+     + note('kids','<b>🧒 小朋友開心區</b>'+list(['A-FACTORY、ASPAM、睡魔之家','蘋果點心、睡魔小物','零用錢花在喜歡的地方'])),{time:'全天',color:GREEN}),
+   train('選項：弘前來回','奧羽本線約 40～45 分鐘',[
+     ['奥羽本線　弘前方面','往弘前方向','在「青森駅」上車。'],
+     ['弘前駅　中央口','弘前站，中央出口','出中央口找公車站。'],
+     ['土手町循環バス','土手町循環巴士','現金大人 200 円（IC 180 円），下車時付款。'],
+     ['市役所前','市役所前站下車','約 15 分鐘，下車就是弘前公園追手門附近。趕時間可直接搭「タクシー」（計程車）約 10 分鐘。'],
+     ['弘前公園・追手門','弘前公園正門','弘前城拍照、蘋果派任務；吃津輕蕎麥、イガメンチ炸魷魚餅。']],
+     '巴士大約每 10 分鐘一班，10:00 起行駛。票價是 2026 年 10 月起的新價格。',
+     [['このバスは市役所前に行きますか？','這班公車有到市役所前嗎？'],
+      ['弘前公園までお願いします。','（計程車）請到弘前公園。']]),
+  ],
+  goal:['每個人照自己的節奏過一天']},
+
+ {md:'8/24', w:'二', title:'青森 → 仙台', tags:['🚶 步數低','🧠 中（移動日）','🛍 補買'],
+  alert:'🛍 伴手禮今天買齊｜八天版家人此段後返台',
+  events:[
+   train('青森回仙台，一步步','約 1.5 小時，下午抵達',[
+     ['奥羽本線　新青森・弘前方面','往新青森方向','在「青森駅」上車，約 5 分鐘。'],
+     ['新青森駅　新幹線のりかえ','新青森站，換新幹線','跟著「新幹線」指標走。'],
+     ['はやぶさ　仙台・東京方面','隼號，往仙台（東京）方向','全車指定席，車票要先劃好。'],
+     ['次は、仙台','廣播／跑馬燈：下一站仙台','聽到或看到就準備拿行李下車，約 1 小時 30 分鐘。']],
+     '今天不塞景點，回到仙台先休息。',
+     [['仙台まで、指定席をお願いします。','請給我到仙台的指定席。（人數用手指比）']]),
+   card('🎁','市區自由・補買伴手禮','早點回飯店休息',
+     p('站前購物、商店街、毛豆甜點。')
+     + note('food','🛍 萩の月、毛豆點心、牛舌風味零食。含肉真空包不能帶回台灣。')
+     + note('kids','<b>🧒 小朋友補買</b>：今天買齊。水族館、Outlet 想去自己搭車，不綁全團。'),{time:'下午',color:GREEN}),
+  ],
+  goal:['回到仙台','伴手禮補齊']},
+
+ {md:'8/25', w:'三', title:'秋保溫泉收尾', tags:['🚶 步數低','🧠 低','♨️ 泡湯'],
+  alert:'🧳 行李今晚整理好，明天直接包車去機場',
+  events:[
+   train('選項：山寺來回','仙山線・單程約 60 分鐘',[
+     ['仙山線　7・8番線','仙山線，7、8 號月台','在仙台站一般鐵路區。'],
+     ['山形方面','往山形方向','注意有些車只開到「愛子」，要看清楚到得了「山寺」。'],
+     ['山寺駅','山寺站下車','約 60 分鐘，步行約 5～7 分鐘到登山口。'],
+     ['仙台方面','回程：往仙台方向','約 60 分鐘回仙台站。']],
+     '長輩不想爬就不要去，直接在仙台休息等秋保。出門前行李先寄放。',
+     [['この電車は山寺に止まりますか？','這班車有停山寺嗎？'],
+      ['コインロッカーはどこですか？','請問投幣寄物櫃在哪裡？']]),
+   train('仙台 → 秋保溫泉','西口 8 番巴士，約 40～60 分鐘',[
+     ['仙台駅　西口バスプール','仙台站西口巴士轉運區','從車站「西口」出去。'],
+     ['8番のりば　秋保温泉方面','8 號乘車處，往秋保溫泉','認「秋保温泉」或「秋保大滝」行き（開往）。宮城交通巴士。'],
+     ['整理券','上車抽號碼券','下車時照號碼付車資，約 940 円。'],
+     ['秋保温泉湯元','秋保溫泉湯元站下車','按「降車ボタン」（下車鈴）。到佐勘步行約 1 分鐘。']],
+     '佐勘另有免費接駁車（送迎バス），乘車處和路線巴士不同，訂房時問清楚時間與是否要預約。',
+     [['このバスは秋保温泉湯元に行きますか？','這班公車有到秋保溫泉湯元嗎？'],
+      ['佐勘の送迎バス乗り場はどこですか？','請問佐勘的接駁車在哪裡上車？']]),
+   card('♨️','泡湯・休息','今天的任務就是放鬆',
+     p('住 <b>佐勘</b>（優先，還沒開放訂房，開放後第一時間查；備選綠水亭、瑞鳳）。溫泉、足湯、飯店晚餐。')
+     + note('ok','<b>明天出發確認</b>'+list(['護照、手機、錢包','行動電源（<b>隨身，勿托運</b>）','伴手禮裝箱、充電線']))
+     + nav('Akiu Onsen','秋保溫泉導航'),{time:'下午～晚上',color:GREEN}),
+  ],
+  goal:['泡到湯','行李整理好']},
+
+ {md:'8/26', w:'四', title:'返台', charter:true, tags:['🚶 步數低','🧠 中（時間壓力）','✈️ 返程'],
+  alert:'🔋 行動電源隨身，絕對不托運',
+  events:[
+   card('🚌','秋保 → 仙台機場','包車直送約 40 分鐘',
+     p('不搭電車、不轉乘。')+note('warn','⚠ 不要壓線，提早到機場慢慢來。')+nav('Sendai Airport','仙台機場導航'),{time:'包車',color:RED}),
+   card('🛫','仙台 → 台灣','旅程圓滿',p('銀山夜景、藏王、奧入瀨、仙台、青森、秋保溫泉。'),{time:'航班'}),
+  ],
+  goal:['完成報到','準時通過安檢','平安返台']},
+];
+
+/* ---------- 彈窗 ---------- */
+const SHEETS = {
+  signs: ['🔤 看板日文', () => `<div class="rows">${[
+      ['改札','剪票口'],['出口・西口','出口・西側出口'],['番線・のりば','幾號月台・乘車處'],['〜方面','往…方向'],['〜行き','開往…'],['乗り換え','轉乘'],
+      ['普通・各駅停車','每站都停'],['快速','部分車站不停'],['指定席','對號座'],['自由席','自由座'],['全車指定席','全車對號，要先劃位'],['みどりの窓口','JR 人工售票櫃台'],
+      ['次は','下一站'],['終点','終點站'],['整理券','上車號碼券'],['降車ボタン','下車鈴'],['コインロッカー','投幣寄物櫃'],['エレベーター','電梯'],['お手洗い','洗手間']
+    ].map(([j,z])=>`<div><b lang="ja">${j}</b><span>${z}</span></div>`).join('')}</div>`],
+  ginzan: ['🌙 銀山夜遊（D4・8/20）', () =>
+    rows([['14:00','仙台飯店出發'],['16:00','抵達，先休息、先逛先買'],['16:30～18:30','老街散步、拍照'],['18:45','黃昏'],['19:15～19:20','煤氣燈最美，上車'],['21:20','回到仙台飯店']])
+    + card('🍽','晚餐：伊豆之華','需電話預約',p('二樓看街景。<a href="tel:0237-28-2036">0237-28-2036</a>，要先確認。')+p('備案：天黑前吃蕎麥輕食，回仙台再吃晚餐。'),{color:ORANGE})
+    + note('warn','🧥 夜晚約 18～22°C，薄外套；石板路慢慢走。足湯免費。')],
+  food: ['🍜 吃什麼・買什麼', () => foodCards()
+    + card('🧒','小朋友購物地圖','各城市去哪逛',rows([['仙台','S-PAL、Parco、Loft、Hands、Don Quijote、Bic Camera、Yodobashi'],['青森','A-FACTORY、ASPAM、睡魔之家'],['弘前','蘋果派任務、弘前城拍照'],['松島','遊船、烤魚板體驗、商店街'],['銀山','16:00 先買紀念品、咖哩麵包、布丁']]),{color:PINK})],
+  traffic: ['🚌 交通與預算', () =>
+    card('🚌','包車行情','約 15,069 元起／輛',
+      rows([['KKday','仙台包車一日 8 小時，約 15,500 元起／輛'],['Klook','同上規格，約 15,069 元起／輛']])
+      + p('小車起價，人數多要大車實際更高。銀山抓每人 4,000 元以內就訂。'),{color:RED})
+    + card('🚆','自己搭車時間','D1、2、5、7、8、9',
+      rows([['D1 仙台空港','Access 線約 25 分鐘到仙台站'],['D2 松島海岸','仙石線單程約 40 分鐘（選項）'],['D5 新青森','新幹線約 1.5 小時＋奧羽本線約 5 分鐘'],['D7 弘前','奧羽本線約 40～45 分鐘＋循環巴士（現金 200 円）（選項）'],['D8 回仙台','奧羽本線約 5 分鐘＋新幹線約 1.5 小時'],['D9 山寺','仙山線單程約 60 分鐘（選項）'],['D9 秋保','西口 8 番巴士約 40～60 分鐘']]))
+    + note('warn','<b>⚠ D10 一定包車</b><br>秋保 → 仙台機場約 40 分鐘，帶全部行李不轉車。')],
+  family: ['👨‍👩‍👧 長輩 × 小朋友', () =>
+    card('👴','長輩安排','每天一個主景點',
+      list(['不趕路，累了隨時休息、回飯店','包車日坐著移動，真正走路的只有銀山 500 公尺老街','D4 上午自由參加，睡到中午再集合','銀山夜晚：薄外套、石板路慢慢走、足湯暖身，21:20 回飯店']))
+    + card('🧒','小朋友開心區','自己挑、慢慢逛',
+      list(['D2、D7、D8 自由日慢慢逛、慢慢買','零用錢給多一點，吃喝和紀念品自己挑','銀山 16:00 先買，18:00 後店就關了','水族館／Outlet 想去自己搭車，不綁全團','松島：遊船、烤魚板體驗、商店街','弘前：蘋果派任務、弘前城拍照']),{color:PINK})
+    + note('ok','長輩與小朋友分開節奏，誰都不用遷就誰。')],
+};
+
+/* ---------- 頁面 ---------- */
+const WEEK = d => `週${d.w}`;
+const group = html => `<div class="group">${html}</div>`;
+const sec = (t, extra='') => `<h2 class="sec"><span>${t}</span>${extra}</h2>`;
+const link = (to, icon, title, sub) =>
+  `<button class="row" data-go="${to}"><span class="ico">${icon}</span><span class="head"><b>${title}</b><span>${sub}</span></span></button>`;
+
+function dayPage(n){
+  const d = DAYS[n-1];
+  const pager = (m, label) => m>=1 && m<=DAYS.length
+    ? `<button data-go="d${m}">${label}<br><small>${DAYS[m-1].title}</small></button>` : '<span style="flex:1"></span>';
+  return `<p class="over"${n===todayN?' style="color:var(--red)"':''}>${n===todayN?'今天・':''}第 ${n} 天，共 10 天</p>
+    <h1>${d.title}</h1>
+    <p class="meta">8 月 ${d.md.split('/')[1]} 日 ${WEEK(d)}・<span${d.charter?' style="color:var(--red)"':''}>${d.charter?'包車日':'自己搭車'}</span></p>
+    <p class="meta">${d.tags.join('　')}</p>
+    ${d.alert?`<div class="banner">${d.alert}</div>`:''}
+    ${sec('行程','<button data-all>全部展開</button>')}
+    <div class="group" id="events">${d.events.join('')}</div>
+    ${sec('這天完成這些就好')}
+    ${group(d.goal.map(g=>`<div class="card flat"><span class="head">${g}</span></div>`).join(''))}
+    <div class="pager">${pager(n-1,'‹ 前一天')}${pager(n+1,'後一天 ›')}</div>`;
+}
+
+function infoPage(){
+  const left = Math.round((Date.parse('2027-08-17') - Date.parse(today))/864e5);
+  const status = todayN ? `旅程第 ${todayN} 天` : left>0 ? `距離出發還有 ${left} 天` : '旅程圓滿完成';
+  const route = [['d1','🏙','仙台','D1–4｜D3 藏王、D4 銀山包車'],['d5','🍎','青森・奧入瀨','D5–7｜D6 奧入瀨包車'],
+                 ['d8','🚄','回仙台','D8｜新幹線，市區自由'],['d9','♨️','秋保 → 返台','D9–10｜泡湯後直送機場']];
+  return `<p class="over">${status}</p><h1>東北之旅</h1>
+    <p class="meta">2027 年 8/17～8/26・10 天 9 夜・家族團</p>
+    <div class="banner">每天一個主景點，其餘皆為加分項。</div>
+    ${sec('路線')}${group(route.map(r=>link(...r)).join(''))}
+    ${sec('出發前資訊')}`
+  + group(
+    card('✈️','航班','星宇航空・含 23kg',rows([['飛行時間','台灣 → 仙台 約 3.5～4 小時'],['行李','含 23kg'],['每人預算','約 54,000 元']]))
+  + card('🏨','住宿','仙台 5・青森 3・秋保 1 晚',
+      p('<b>仙台 Dormy Inn 站前（5 晚）</b><br>雙人房含早餐約 3,026 元／晚，天然溫泉大浴場，仙台站步行 5 分鐘。')
+      + p('<b>JAL City 青森（3 晚）</b><br>雙人房約 3,454 元／晚起（含早餐版再確認），青森站步行 6 分鐘，房間 23 平方公尺。')
+      + p('<b>秋保（1 晚）佐勘優先</b><br>還沒開放訂房，開放後第一時間查。備選：綠水亭、瑞鳳。')
+      + note('warn','Dormy Inn 青森約 5,812 元／晚，太貴，不推。'))
+  + card('🚌','包車日（要先訂）','D3、D4、D6、D10',
+      rows([['D3','藏王'],['D4','銀山'],['D6','奧入瀨'],['D10','送機']]) + p('其他日子自己搭車，各天有一步步帶路。'))
+  + card('🌤','天氣與穿著','銀山夜晚約 18～22°C',
+      p('白天市區偏熱，山區與夜晚明顯涼。長輩帶一件薄外套。')
+      + p('出發前再查：<a target="_blank" rel="noopener noreferrer" href="https://www.jma.go.jp/bosai/forecast/">日本氣象廳預報 ↗</a>'))
+  + card('📦','出門確認','護照、手機、行動電源、薄外套', p('其他忘了，現場都能買。'))
+  + card('🎯','這趟為什麼去','夜景、山與溪、慢慢逛',
+      list(['銀山溫泉煤氣燈夜景','藏王・奧入瀨，東北的山與溪','仙台、青森慢慢逛，商店街與伴手禮','秋保溫泉收尾'])
+      + p('長輩累了就休息，小朋友想逛就多逛，不綁全團。')));
+}
+
+function guidePage(){
+  return `<h1>指南</h1><p class="meta">隨時查得到的清單</p>${sec('分類')}`
+    + group(link('guide/signs','🔤','看板日文','日文對中文')
+      + link('guide/ginzan','🌙','銀山夜遊','D4 時間表與晚餐')
+      + link('guide/food','🍜','吃買清單','各城市吃什麼、買什麼')
+      + link('guide/traffic','🚌','交通預算','包車行情、搭車時間')
+      + link('guide/family','👨‍👩‍👧','長輩 × 小朋友','各自的節奏'));
+}
+
+/* ---------- 導覽與自動換日 ---------- */
+const $ = s => document.querySelector(s);
+// 測試用：網址加 ?date=2027-08-20 可預覽當天
+const tokyoDate = () => new URLSearchParams(location.search).get('date')
+  || new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const dayNumber = date => DAYS.findIndex((_,i)=>date===`2027-08-${17+i}`)+1;   // 0 = 非旅程期間
+let today = tokyoDate(), todayN = dayNumber(today), lastDay = todayN || 1;
+
+$('#dates').innerHTML = DAYS.map((d,i)=>`<button class="date${d.charter?' charter':''}" data-go="d${i+1}" aria-label="第 ${i+1} 天 ${d.md} ${d.charter?'包車':'自己搭車'}">${d.w}<b>${d.md.split('/')[1]}</b><i></i></button>`).join('');
+
+function render(){
+  const r = location.hash.slice(1);
+  const m = r.match(/^d(10|[1-9])$/), sub = r.startsWith('guide/') && SHEETS[r.slice(6)];
+  const n = m ? +m[1] : 0;
+  const tab = n ? 'day' : r.startsWith('guide') ? 'guide' : 'info';
+  if(n) lastDay = n;
+
+  $('#main').innerHTML = n ? dayPage(n) : sub ? `<h1>${sub[0].replace(/^\S+\s/,'')}</h1><div class="pad">${sub[1]()}</div>`
+                       : tab==='guide' ? guidePage() : infoPage();
+  $('#where').textContent = n ? `第 ${n} 天・8/${16+n}` : sub ? sub[0].replace(/^\S+\s/,'') : tab==='guide' ? '指南' : '總覽';
+
+  const left = $('#left');
+  if(sub){ left.textContent='‹ 指南'; left.dataset.go='guide'; left.hidden=false; }
+  else if(n && todayN && n!==todayN){ left.textContent='回今天'; left.dataset.go='d'+todayN; left.hidden=false; }
+  else left.hidden=true;
+
+  $('#dates').hidden = !n;
+  document.querySelectorAll('.date').forEach((b,i)=>{
+    b.classList.toggle('today', i+1===todayN);
+    i+1===n ? b.setAttribute('aria-current','date') : b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('[data-tab]').forEach(b=>
+    b.dataset.tab===tab ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+  window.scrollTo(0,0);
+  if(n) document.querySelectorAll('.date')[n-1].scrollIntoView({block:'nearest',inline:'center'});
+}
+
+function go(to){
+  if(location.hash==='#'+to) return window.scrollTo({top:0,behavior:'smooth'});
+  location.hash = to;   // 觸發 render，手機的「返回」也能用
+}
+
+// 放著不關、或隔天再打開，跨日就自動跳到新的一天
+function checkDate(){
+  const now = tokyoDate();
+  if(now===today) return;
+  today = now; todayN = dayNumber(now);
+  if(todayN && location.hash!=='#d'+todayN) go('d'+todayN); else render();
+}
+
+function setElder(on){
+  document.documentElement.classList.toggle('elder',on);
+  $('#elder').setAttribute('aria-pressed',on);
+  $('#elder').textContent = on ? '標準字' : '大字';
+  try{localStorage.setItem('tohoku-elder',on?'1':'0')}catch(e){}
+}
+
+document.addEventListener('click', e=>{
+  const b = e.target.closest('button');
+  if(!b) return;
+  if(b.dataset.ja){ $('#showja').textContent=b.dataset.ja; $('#showzh').textContent=b.dataset.zh; $('#show').showModal(); }
+  else if(b.id==='showclose') $('#show').close();
+  else if(b.dataset.go) go(b.dataset.go);
+  else if(b.dataset.tab) go(b.dataset.tab==='day' ? 'd'+(todayN||lastDay) : b.dataset.tab);
+  else if(b.dataset.all!==undefined){
+    const all=[...document.querySelectorAll('#events details')];
+    const open=all.some(d=>!d.open);
+    all.forEach(d=>d.open=open);
+    b.textContent=open?'全部收合':'全部展開';
+  }
+  else if(b.id==='elder') setElder(!document.documentElement.classList.contains('elder'));
+});
+window.addEventListener('hashchange', render);
+window.addEventListener('pageshow', checkDate);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkDate(); });
+setInterval(checkDate, 60000);
+
+let saved=false; try{saved=localStorage.getItem('tohoku-elder')==='1'}catch(e){}
+setElder(saved);
+// 旅程期間開啟：直接到今天（指南頁除外）
+if(todayN && !location.hash.startsWith('#guide')) history.replaceState(null,'','#d'+todayN);
+render();
+</script>
+</body>
+</html>
