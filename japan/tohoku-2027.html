@@ -110,6 +110,18 @@ ol.steps em{display:block;font-style:normal;color:var(--blue);font-weight:600;fo
 #showja{font-size:2rem;font-weight:700;line-height:1.6;margin:0;word-break:auto-phrase}
 #showzh{color:var(--sub);margin:0}
 #showclose{margin-top:24px;min-height:50px;border-radius:12px;background:var(--fill);color:var(--blue);font-weight:600}
+.flight{padding:12px 16px}
+.flight small{font-size:.76rem;font-weight:600;color:var(--sub)}
+.flight div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.flight p{margin:2px 0 0;font-size:.85rem;color:var(--sub)}
+.flight p b{display:block;font-size:1.6rem;color:var(--text);line-height:1.3}
+.flight p:last-child{text-align:right}
+.flight i{flex:1;text-align:center;font-style:normal;color:var(--sub)}
+.row.day{min-height:52px;padding-top:9px;padding-bottom:9px}
+.num{flex:none;width:2.6rem;font-weight:700;color:var(--blue);line-height:1.3}
+.num small{display:block;font-size:.68rem;font-weight:400;color:var(--sub)}
+.row.now .num,.row.now .num small{color:var(--red)}
+.today-btn{width:100%;font:inherit;font-weight:600}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -121,8 +133,8 @@ ol.steps em{display:block;font-style:normal;color:var(--blue);font-weight:600;fo
 <main id="main"></main>
 <dialog id="show"><p lang="ja" id="showja"></p><p id="showzh"></p><button id="showclose">關閉</button></dialog>
 <nav class="tabbar">
+  <button data-tab="info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/></svg>首頁</button>
   <button data-tab="day"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>行程</button>
-  <button data-tab="info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14"/></svg>總覽</button>
   <button data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>指南</button>
 </nav>
 
@@ -142,8 +154,17 @@ const rows = a => `<div class="rows">${a.map(([k,v])=>`<div><b>${k}</b><span>${v
 const nav = (q, label) => `<a class="btn" target="_blank" rel="noopener noreferrer" href="https://maps.google.com/?q=${encodeURIComponent(q)}">🗺 ${label}</a>`;
 const ja = t => `<span lang="ja">${t}</span>`;
 // steps: [日文看板, 中文, 怎麼做]；asks: [日文, 中文] 可放大給站員看
-const train = (title, sub, steps, tip, asks=[]) => card('🚆', title, sub,
-  `<ol class="steps">${steps.map(([j,z,d])=>`<li><b class="sign" lang="ja">${j}</b><em>${z}</em>${d?`<span>${d}</span>`:''}</li>`).join('')}</ol>`
+const TICKET = {
+  '機場到飯店，一步步': ['刷 Suica','有卡直接刷。還沒有卡：仙台空港駅不賣 Suica，先買紙票，到仙台站再辦卡。'],
+  '松島遊船來回': ['刷 Suica','去回都刷 Suica。'],
+  '仙台到青森，一步步': ['要買車票','不能只刷 Suica。買「仙台→青森」車票＋新幹線指定席特急券（到新青森）。仙台～新青森大人約 11,840 円（通常期），小孩半價。'],
+  '弘前來回': ['刷 Suica','青森～弘前刷 Suica；弘前循環巴士也可刷（180 円）。'],
+  '青森回仙台，一步步': ['要買車票','不能只刷 Suica。買「青森→仙台」車票＋新幹線指定席特急券（從新青森）。可在去程時一起買好。'],
+  '山寺組來回': ['刷 Suica','仙台和山寺在同一個 Suica 區域，去回都刷卡（單程約 900 円）。'],
+  '仙台 → 秋保溫泉': ['刷 Suica','宮城交通巴士可刷 Suica（約 940 円）。'],
+};
+const train = (title, sub, steps, tip, asks=[]) => card('🚆', title, `${TICKET[title][0]}・${sub}`,
+  note('', '🎫 '+TICKET[title][1]) + `<ol class="steps">${steps.map(([j,z,d])=>`<li><b class="sign" lang="ja">${j}</b><em>${z}</em>${d?`<span>${d}</span>`:''}</li>`).join('')}</ol>`
   + (tip?note('tip','💡 '+tip):'')
   + (asks.length?`<p class="asklabel">問路：點一下放大，拿給站員看</p>`+asks.map(([j,z])=>
       `<button class="ask" data-ja="${j}" data-zh="${z}"><b lang="ja">${j}</b><span>${z}</span></button>`).join(''):''));
@@ -165,38 +186,38 @@ const foodCards = () => FOOD.map(([c,eat,buy])=>card('🍜', c, eat.split('、')
 const DAYS = [
  {md:'8/17', w:'二', title:'台灣 → 仙台', tags:['🚶 步數低','🧠 中（移動日）','🍜 仙台站周邊'],
   events:[
-   card('✈️','台灣 → 仙台','飛行約 3.5～4 小時',p('星宇航空主選，含 <b>23kg</b> 行李。'),{time:'出發日'}),
+   card('✈️','台灣 → 仙台','JX862 桃園 11:35 → 仙台 16:00',p('星宇航空，含 <b>23kg</b> 行李。'),{time:'出發日'}),
    card('🏨','機場 → Dormy Inn 仙台站前','Access 線約 25 分鐘，不用換車',
      p('仙台站步行 5 分鐘，有天然溫泉大浴場，長輩可以泡湯放鬆。')
      + train('機場到飯店，一步步','仙台空港 → 仙台',[
        ['仙台空港駅','仙台機場站','領完行李到 2 樓，走聯絡通道。看板找「仙台空港アクセス線」（機場鐵路）。'],
        ['仙台方面','往仙台的方向','約 25 分鐘（快速車更快），直達不用換車。'],
-       ['仙台駅','仙台站下車','出「改札」（剪票口）後往飯店走。']],
+       ['仙台駅','仙台站下車','出「改札」（剪票口）後往飯店走。還沒辦 Suica 的人在這裡辦。']],
        '第一天只求平安到飯店。行李重就分批坐，不要硬扛。',
        [['仙台駅へ行きたいです。どの電車ですか？','我想去仙台站，請問搭哪班車？']])
      + note('food','🍽 晚餐：仙台站周邊牛舌隨意吃，第一天不排隊。'),{time:'抵達後・自己搭車'}),
   ],
   goal:['抵達飯店','完成 Check-in','吃到晚餐','早點休息']},
 
- {md:'8/18', w:'三', title:'仙台市區自由日', tags:['🚶 步數中','🧠 低','🍜 邊走邊吃'],
+ {md:'8/18', w:'三', title:'松島遊船', tags:['🚶 步數中','🧠 低','🍜 邊走邊吃'],
   alert:'💡 明後天連續包車，今天別走太累',
   events:[
-   card('🛍','商店街逛街、買東西','小朋友的主場',
-     note('','<b>👴 長輩</b>'+list(['睡到自然醒','累了進咖啡廳坐','不想逛就回飯店']))
-     + note('kids','<b>🧒 小朋友開心區</b>'+list(['商店街、扭蛋、伴手禮','毛豆甜點試試看','S-PAL、Parco、Loft、Hands、Don Quijote、Bic Camera、Yodobashi 慢慢挑'])),{time:'全天',color:GREEN}),
-   train('選項：松島來回','仙石線・單程約 40 分鐘',[
+   train('松島遊船來回','仙石線・單程約 40 分鐘',[
      ['仙石線（地下ホーム）','仙石線，月台在地下','在仙台站內找藍色「仙石線」指標往下走。'],
      ['石巻方面','往石卷方向','搭這個方向的車。'],
      ['松島海岸駅','松島海岸站下車','約 40 分鐘。注意不是「松島駅」。出站步行約 5 分鐘到遊船碼頭、五大堂。'],
      ['仙台・あおば通方面','回程：往仙台方向','約 40 分鐘回仙台站。']],
-     '長輩不想去就留在仙台休息，小朋友想去就出門，不綁全團。',
+     '長輩累了可提早回仙台休息。',
      [['松島海岸へ行きたいです。何番線ですか？','我想去松島海岸，請問幾號月台？']]),
+   card('🛍','回仙台逛商店街','小朋友的主場',
+     note('','<b>👴 長輩</b>'+list(['睡到自然醒','累了進咖啡廳坐','不想逛就回飯店']))
+     + note('kids','<b>🧒 小朋友開心區</b>'+list(['商店街、扭蛋、伴手禮','毛豆甜點試試看','S-PAL、Parco、Loft、Hands、Don Quijote、Bic Camera、Yodobashi 慢慢挑'])),{time:'回仙台後',color:GREEN}),
   ],
-  goal:['逛到商店街','小朋友買到東西','長輩有休息到']},
+  goal:['搭到松島遊船','小朋友買到東西','長輩有休息到']},
 
  {md:'8/19', w:'四', title:'藏王包車一日', charter:true, tags:['🚶 步數中','🧠 低','🚌 包車'],
   events:[
-   card('🏔','藏王山景・溫泉街','上午出發，不用太早',
+   card('🏔','藏王御釜・溫泉街','上午出發，不用太早',
      p('車上都是坐著休息。')
      + note('ok',list(['山上看天氣，雲霧大就改溫泉街散策','長輩走平緩路段，累了隨時上車','小朋友在溫泉街吃吃喝喝']))
      + note('warn','⚠ 山上比市區涼，外套帶著。不要拚完所有點。')
@@ -231,12 +252,13 @@ const DAYS = [
      ['新青森駅　在来線のりかえ','新青森站，換一般鐵路','下車後跟著「奥羽本線」指標走。'],
      ['奥羽本線　青森方面','往青森方向','約 5 分鐘到「青森駅」。']],
      '慢慢走不要趕。行李上車前先確認。',
-     [['新青森まで、指定席をお願いします。','請給我到新青森的指定席。（人數用手指比）'],
+     [['青森まで、新幹線の指定席をお願いします。','請給我到青森的車票，新幹線要指定席。（人數用手指比）'],
       ['青森駅へ行く電車はどこですか？','請問往青森站的電車在哪裡？']]),
-   card('🏨','JAL City 青森 Check-in','周邊散策，不排主景點',
-     p('青森站步行 6 分鐘，房間 23 平方公尺較大。先安頓，再到車站周邊走走、吃晚餐。')
+   card('🏨','JAL City 青森 Check-in','放好行李再出門',
+     p('青森站步行 6 分鐘，房間 23 平方公尺較大。先安頓，再去睡魔博物館、吃晚餐。')
      + note('food','🍜 のっけ丼海鮮自選丼、蘋果派、蘋果汁、味噌咖哩牛奶拉麵')
      + note('kids','<b>🧒 先記下來</b>：A-FACTORY、ASPAM、睡魔之家商店，D7 慢慢逛。'),{time:'抵達後',color:GREEN}),
+   card('🏮','睡魔博物館','青森站旁',p('看板找「<span lang="ja">ねぶたの家 ワ・ラッセ</span>」（睡魔之家）。'),{time:'下午'}),
   ],
   goal:['平安抵達青森','行李都到']},
 
@@ -250,12 +272,9 @@ const DAYS = [
   ],
   goal:['奧入瀨走一趟','平安回青森']},
 
- {md:'8/23', w:'一', title:'青森自由日', tags:['🚶 步數自選','🧠 低','🍎 自由'],
+ {md:'8/23', w:'一', title:'弘前蘋果派・城下町', tags:['🚶 步數自選','🧠 低','🍎 自由'],
   events:[
-   card('🛍','市場、商店街，或休息','當天早上再決定',
-     note('','<b>👴 長輩</b>'+list(['睡飽再出門','近的點慢慢逛','累了就回飯店']))
-     + note('kids','<b>🧒 小朋友開心區</b>'+list(['A-FACTORY、ASPAM、睡魔之家','蘋果點心、睡魔小物','零用錢花在喜歡的地方'])),{time:'全天',color:GREEN}),
-   train('選項：弘前來回','奧羽本線約 40～45 分鐘',[
+   train('弘前來回','奧羽本線約 40～45 分鐘',[
      ['奥羽本線　弘前方面','往弘前方向','在「青森駅」上車。'],
      ['弘前駅　中央口','弘前站，中央出口','出中央口找公車站。'],
      ['土手町循環バス','土手町循環巴士','現金大人 200 円（IC 180 円），下車時付款。'],
@@ -264,6 +283,9 @@ const DAYS = [
      '巴士大約每 10 分鐘一班，10:00 起行駛。票價是 2026 年 10 月起的新價格。',
      [['このバスは市役所前に行きますか？','這班公車有到市役所前嗎？'],
       ['弘前公園までお願いします。','（計程車）請到弘前公園。']]),
+   card('🛍','不去弘前的人：青森市區','當天早上再決定',
+     note('','<b>👴 長輩</b>'+list(['睡飽再出門','近的點慢慢逛','累了就回飯店']))
+     + note('kids','<b>🧒 小朋友開心區</b>'+list(['A-FACTORY、ASPAM、睡魔之家','蘋果點心、睡魔小物','零用錢花在喜歡的地方'])),{time:'另一組',color:GREEN}),
   ],
   goal:['每個人照自己的節奏過一天']},
 
@@ -276,7 +298,7 @@ const DAYS = [
      ['はやぶさ　仙台・東京方面','隼號，往仙台（東京）方向','全車指定席，車票要先劃好。'],
      ['次は、仙台','廣播／跑馬燈：下一站仙台','聽到或看到就準備拿行李下車，約 1 小時 30 分鐘。']],
      '今天不塞景點，回到仙台先休息。',
-     [['仙台まで、指定席をお願いします。','請給我到仙台的指定席。（人數用手指比）']]),
+     [['仙台まで、新幹線の指定席をお願いします。','請給我到仙台的車票，新幹線要指定席。（人數用手指比）']]),
    card('🎁','市區自由・補買伴手禮','早點回飯店休息',
      p('站前購物、商店街、毛豆甜點。')
      + note('food','🛍 萩の月、毛豆點心、牛舌風味零食。含肉真空包不能帶回台灣。')
@@ -284,10 +306,10 @@ const DAYS = [
   ],
   goal:['回到仙台','伴手禮補齊']},
 
- {md:'8/25', w:'三', title:'秋保溫泉收尾', tags:['🚶 步數低','🧠 低','♨️ 泡湯'],
+ {md:'8/25', w:'三', title:'山寺分組・秋保溫泉', tags:['🚶 步數低','🧠 低','♨️ 泡湯'],
   alert:'🧳 行李今晚整理好，明天直接包車去機場',
   events:[
-   train('選項：山寺來回','仙山線・單程約 60 分鐘',[
+   train('山寺組來回','仙山線・單程約 60 分鐘',[
      ['仙山線　7・8番線','仙山線，7、8 號月台','在仙台站一般鐵路區。'],
      ['山形方面','往山形方向','注意有些車只開到「愛子」，要看清楚到得了「山寺」。'],
      ['山寺駅','山寺站下車','約 60 分鐘，步行約 5～7 分鐘到登山口。'],
@@ -298,7 +320,7 @@ const DAYS = [
    train('仙台 → 秋保溫泉','西口 8 番巴士，約 40～60 分鐘',[
      ['仙台駅　西口バスプール','仙台站西口巴士轉運區','從車站「西口」出去。'],
      ['8番のりば　秋保温泉方面','8 號乘車處，往秋保溫泉','認「秋保温泉」或「秋保大滝」行き（開往）。宮城交通巴士。'],
-     ['整理券','上車抽號碼券','下車時照號碼付車資，約 940 円。'],
+     ['ICカード','刷 Suica','上車、下車各刷一次。付現金才要抽「整理券」，下車照號碼付。'],
      ['秋保温泉湯元','秋保溫泉湯元站下車','按「降車ボタン」（下車鈴）。到佐勘步行約 1 分鐘。']],
      '佐勘另有免費接駁車（送迎バス），乘車處和路線巴士不同，訂房時問清楚時間與是否要預約。',
      [['このバスは秋保温泉湯元に行きますか？','這班公車有到秋保溫泉湯元嗎？'],
@@ -315,13 +337,24 @@ const DAYS = [
   events:[
    card('🚌','秋保 → 仙台機場','包車直送約 40 分鐘',
      p('不搭電車、不轉乘。')+note('warn','⚠ 不要壓線，提早到機場慢慢來。')+nav('Sendai Airport','仙台機場導航'),{time:'包車',color:RED}),
-   card('🛫','仙台 → 台灣','旅程圓滿',p('銀山夜景、藏王、奧入瀨、仙台、青森、秋保溫泉。'),{time:'航班'}),
+   card('🛫','仙台 → 台灣','JX863 仙台 17:20 → 桃園 20:10',p('銀山夜景、藏王、奧入瀨、仙台、青森、秋保溫泉。'),{time:'航班'}),
   ],
   goal:['完成報到','準時通過安檢','平安返台']},
 ];
 
 /* ---------- 彈窗 ---------- */
 const SHEETS = {
+  tickets: ['🎫 車票與 Suica', () =>
+    `<div class="rows">${[['刷 Suica','D1 機場線、D2 松島、D7 弘前、D9 山寺與秋保巴士'],['要買車票','D5、D8 新幹線（仙台⇄青森）'],['不用買','D3、D4、D6、D10 包車']].map(([k,v])=>`<div><b>${k}</b><span>${v}</span></div>`).join('')}</div>`
+    + note('','2027 年 3 月 13 日起，仙台、青森等 6 個 Suica 區域合併，一般鐵路可跨區刷卡。新幹線指定席仍要另外買票。')
+    + card('💳','Suica 怎麼準備','每人一張，小孩用兒童卡',
+        list(['大人：實體卡或 iPhone「錢包」裡的 Suica 都可以','仙台空港駅不賣卡。仙台站可在多功能券売機、みどりの窓口買，Welcome Suica 在 JR 東日本旅行服務中心','小孩：要辦「こども用」Suica 才扣兒童票價，帶護照到 JR 櫃台辦','其他日本交通 IC 卡（PASMO、ICOCA）也能用','交通約需 6,000 円（粗估），含購物可先儲 10,000 円。餘額上限 20,000 円，用現金加值']))
+    + card('💴','一定要帶現金','這些地方不能刷 Suica',
+        list(['山寺入山料：只收現金（大人 500 円、4 歲以上 200 円）','松島遊覧船（島巡り観光船）：現金或 PayPay','青森のっけ丼食事券：帶現金最保險','寺廟、御朱印、市場小攤、小餐廳：很多只收現金']))
+    + card('🚄','新幹線怎麼買','到站買，或 えきねっと 網路訂',
+        list(['到「指定席券売機」或「みどりの窓口」買，去回可一次買好','はやぶさ全車指定席，先劃位','えきねっと 的新幹線 eチケット 便宜 200 円（仙台～新青森 11,640 円），只到新青森，到青森那段另外刷 Suica']))
+    + card('🧮','要不要買周遊券','這趟不划算',
+        p('JR EAST PASS 連續 5 天大人 35,000 円、兒童 17,500 円。新幹線來回約 23,700 円，加上弘前的短程車仍不到 35,000 円。'))],
   signs: ['🔤 看板日文', () => `<div class="rows">${[
       ['改札','剪票口'],['出口・西口','出口・西側出口'],['番線・のりば','幾號月台・乘車處'],['〜方面','往…方向'],['〜行き','開往…'],['乗り換え','轉乘'],
       ['普通・各駅停車','每站都停'],['快速','部分車站不停'],['指定席','對號座'],['自由席','自由座'],['全車指定席','全車對號，要先劃位'],['みどりの窓口','JR 人工售票櫃台'],
@@ -338,7 +371,7 @@ const SHEETS = {
       rows([['KKday','仙台包車一日 8 小時，約 15,500 元起／輛'],['Klook','同上規格，約 15,069 元起／輛']])
       + p('小車起價，人數多要大車實際更高。銀山抓每人 4,000 元以內就訂。'),{color:RED})
     + card('🚆','自己搭車時間','D1、2、5、7、8、9',
-      rows([['D1 仙台空港','Access 線約 25 分鐘到仙台站'],['D2 松島海岸','仙石線單程約 40 分鐘（選項）'],['D5 新青森','新幹線約 1.5 小時＋奧羽本線約 5 分鐘'],['D7 弘前','奧羽本線約 40～45 分鐘＋循環巴士（現金 200 円）（選項）'],['D8 回仙台','奧羽本線約 5 分鐘＋新幹線約 1.5 小時'],['D9 山寺','仙山線單程約 60 分鐘（選項）'],['D9 秋保','西口 8 番巴士約 40～60 分鐘']]))
+      rows([['D1 仙台空港','Access 線約 25 分鐘到仙台站'],['D2 松島海岸','仙石線單程約 40 分鐘'],['D5 新青森','新幹線約 1.5 小時＋奧羽本線約 5 分鐘'],['D7 弘前','奧羽本線約 40～45 分鐘＋循環巴士（現金 200 円）'],['D8 回仙台','奧羽本線約 5 分鐘＋新幹線約 1.5 小時'],['D9 山寺','仙山線單程約 60 分鐘（山寺組）'],['D9 秋保','西口 8 番巴士約 40～60 分鐘']]))
     + note('warn','<b>⚠ D10 一定包車</b><br>秋保 → 仙台機場約 40 分鐘，帶全部行李不轉車。')],
   family: ['👨‍👩‍👧 長輩 × 小朋友', () =>
     card('👴','長輩安排','每天一個主景點',
@@ -374,34 +407,40 @@ function dayPage(n){
 function infoPage(){
   const left = Math.round((Date.parse('2027-08-17') - Date.parse(today))/864e5);
   const status = todayN ? `旅程第 ${todayN} 天` : left>0 ? `距離出發還有 ${left} 天` : '旅程圓滿完成';
-  const route = [['d1','🏙','仙台','D1–4｜D3 藏王、D4 銀山包車'],['d5','🍎','青森・奧入瀨','D5–7｜D6 奧入瀨包車'],
-                 ['d8','🚄','回仙台','D8｜新幹線，市區自由'],['d9','♨️','秋保 → 返台','D9–10｜泡湯後直送機場']];
-  return `<p class="over">${status}</p><h1>東北之旅</h1>
-    <p class="meta">2027 年 8/17～8/26・10 天 9 夜・家族團</p>
-    <div class="banner">每天一個主景點，其餘皆為加分項。</div>
-    ${sec('路線')}${group(route.map(r=>link(...r)).join(''))}
-    ${sec('出發前資訊')}`
+  const plan = ['抵達仙台，牛舌晚餐','松島遊船','藏王御釜包車','仙台自由日，下午銀山溫泉夜遊包車','新幹線移動青森，睡魔博物館',
+    '奧入瀨溪流包車','弘前蘋果派、城下町','新幹線回仙台，自由採買','山寺分組，往秋保溫泉入住','秋保專車往機場，返台'];
+  const flight = (day, no, from, t1, to, t2) =>
+    `<div class="flight"><small>${day}・星宇 ${no}</small><div><p><b>${t1}</b>${from}</p><i>→</i><p><b>${t2}</b>${to}</p></div></div>`;
+  const item = (icon, title, sub) => `<div class="card flat"><span class="ico">${icon}</span><span class="head"><b>${title}</b><span>${sub}</span></span></div>`;
+  return `<p class="over">${status}</p><h1>日本東北家族慢旅</h1>
+    <p class="meta">2027/8/17～8/26・10 天 9 夜・定案版</p>
+    ${todayN?`<button class="btn today-btn" data-go="d${todayN}">看今天的行程</button>`:''}
+    ${sec('航班（當地時間）')}`
+  + group(flight('8/17 去程','JX862','桃園','11:35','仙台','16:00') + flight('8/26 回程','JX863','仙台','17:20','桃園','20:10')
+      + `<div class="card flat"><span class="head"><span>每人約 17,750 元，含 23 公斤行李</span></span></div>`)
+  + sec('十天行程（點一天看細節）')
+  + group(plan.map((t,k)=>`<button class="row day${k+1===todayN?' now':''}" data-go="d${k+1}"><span class="num">D${k+1}<small>8/${17+k}</small></span><span class="head"><b>${t}</b></span></button>`).join(''))
+  + sec('住宿｜全部雙人房、含早餐')
+  + group(item('🏨','仙台 5 晚・Dormy Inn','溫泉大浴場') + item('🏨','青森 3 晚・JAL City','青森站步行約 6 分鐘')
+      + item('♨️','秋保 1 晚・佐勘優先','尚未開放訂房')
+      + card('💡','為什麼拆雙人房','更便宜，也睡得好', p('三人房貴 2.5 倍，拆成雙人房更划算。')))
+  + sec('交通')
+  + group(item('🚌','包車三段','藏王、銀山夜遊、奧入瀨') + item('🚄','新幹線','仙台 ⇄ 青森，要買車票')
+      + item('✈️','最後一天','秋保專車直送機場') + link('guide/tickets','🎫','車票與 Suica','哪段刷卡、哪段買票'))
+  + sec('預算與待辦')
+  + group(item('💰','每人約 54,000 元','預估金額') + item('📝','下一步','等人數確認後訂機票、飯店'))
+  + sec('出發前')
   + group(
-    card('✈️','航班','星宇航空・含 23kg',rows([['飛行時間','台灣 → 仙台 約 3.5～4 小時'],['行李','含 23kg'],['每人預算','約 54,000 元']]))
-  + card('🏨','住宿','仙台 5・青森 3・秋保 1 晚',
-      p('<b>仙台 Dormy Inn 站前（5 晚）</b><br>雙人房含早餐約 3,026 元／晚，天然溫泉大浴場，仙台站步行 5 分鐘。')
-      + p('<b>JAL City 青森（3 晚）</b><br>雙人房約 3,454 元／晚起（含早餐版再確認），青森站步行 6 分鐘，房間 23 平方公尺。')
-      + p('<b>秋保（1 晚）佐勘優先</b><br>還沒開放訂房，開放後第一時間查。備選：綠水亭、瑞鳳。')
-      + note('warn','Dormy Inn 青森約 5,812 元／晚，太貴，不推。'))
-  + card('🚌','包車日（要先訂）','D3、D4、D6、D10',
-      rows([['D3','藏王'],['D4','銀山'],['D6','奧入瀨'],['D10','送機']]) + p('其他日子自己搭車，各天有一步步帶路。'))
-  + card('🌤','天氣與穿著','銀山夜晚約 18～22°C',
-      p('白天市區偏熱，山區與夜晚明顯涼。長輩帶一件薄外套。')
-      + p('出發前再查：<a target="_blank" rel="noopener noreferrer" href="https://www.jma.go.jp/bosai/forecast/">日本氣象廳預報 ↗</a>'))
-  + card('📦','出門確認','護照、手機、行動電源、薄外套', p('其他忘了，現場都能買。'))
-  + card('🎯','這趟為什麼去','夜景、山與溪、慢慢逛',
-      list(['銀山溫泉煤氣燈夜景','藏王・奧入瀨，東北的山與溪','仙台、青森慢慢逛，商店街與伴手禮','秋保溫泉收尾'])
-      + p('長輩累了就休息，小朋友想逛就多逛，不綁全團。')));
+      card('🌤','天氣與穿著','銀山夜晚約 18～22°C',
+        p('白天市區偏熱，山區與夜晚明顯涼。長輩帶一件薄外套。')
+        + p('出發前再查：<a target="_blank" rel="noopener noreferrer" href="https://www.jma.go.jp/bosai/forecast/">日本氣象廳預報 ↗</a>'))
+    + card('📦','出門確認','護照、手機、行動電源、薄外套', p('其他忘了，現場都能買。')));
 }
 
 function guidePage(){
   return `<h1>指南</h1><p class="meta">隨時查得到的清單</p>${sec('分類')}`
-    + group(link('guide/signs','🔤','看板日文','日文對中文')
+    + group(link('guide/tickets','🎫','車票與 Suica','哪段刷卡、哪段買票')
+      + link('guide/signs','🔤','看板日文','日文對中文')
       + link('guide/ginzan','🌙','銀山夜遊','D4 時間表與晚餐')
       + link('guide/food','🍜','吃買清單','各城市吃什麼、買什麼')
       + link('guide/traffic','🚌','交通預算','包車行情、搭車時間')
@@ -427,7 +466,7 @@ function render(){
 
   $('#main').innerHTML = n ? dayPage(n) : sub ? `<h1>${sub[0].replace(/^\S+\s/,'')}</h1><div class="pad">${sub[1]()}</div>`
                        : tab==='guide' ? guidePage() : infoPage();
-  $('#where').textContent = n ? `第 ${n} 天・8/${16+n}` : sub ? sub[0].replace(/^\S+\s/,'') : tab==='guide' ? '指南' : '總覽';
+  $('#where').textContent = n ? `第 ${n} 天・8/${16+n}` : sub ? sub[0].replace(/^\S+\s/,'') : tab==='guide' ? '指南' : '首頁';
 
   const left = $('#left');
   if(sub){ left.textContent='‹ 指南'; left.dataset.go='guide'; left.hidden=false; }
