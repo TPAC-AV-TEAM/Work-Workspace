@@ -120,6 +120,8 @@ ol.steps em{display:block;font-style:normal;color:var(--blue);font-weight:600;fo
 html,body{overscroll-behavior-y:contain}
 .title{font-weight:700;text-align:left;min-height:44px}
 .title span{color:var(--blue);font-size:.7em}
+.inner{border-top:.5px solid var(--sep);background:var(--fill)}
+.inner>*+*{border-top:.5px solid var(--sep)}
 .flight{padding:12px 16px}
 .flight small{font-size:.76rem;font-weight:600;color:var(--sub)}
 .flight div{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -431,6 +433,15 @@ function dayPage(n){
     <div class="pager">${pager(n-1,'‹ 前一天')}${pager(n+1,'後一天 ›')}</div>`;
 }
 
+// 首頁分區：預設只露標題，點了才展開；切到別頁再回來仍記得
+const opened = new Set();
+const fold = (id, icon, title, sub, inner) =>
+  `<details class="card fold" data-fold="${id}"${opened.has(id)?' open':''}><summary><span class="ico">${icon}</span><span class="head"><b>${title}</b><span>${sub}</span></span></summary><div class="inner">${inner}</div></details>`;
+document.addEventListener('toggle', e=>{
+  const id = e.target.dataset && e.target.dataset.fold;
+  if(id) e.target.open ? opened.add(id) : opened.delete(id);
+}, true);
+
 function infoPage(){
   const left = Math.round((Date.parse('2027-08-17') - Date.parse(today))/864e5);
   const status = todayN ? `旅程第 ${todayN} 天` : left>0 ? `距離出發還有 ${left} 天` : '旅程圓滿完成';
@@ -442,36 +453,30 @@ function infoPage(){
   return `<p class="over">${status}</p><h1><button class="title" data-reload aria-label="日本東北家族慢旅，點一下更新頁面">日本東北家族慢旅 <span aria-hidden="true">↻</span></button></h1>
     <p class="meta">2027/8/17（二）～8/24（二）・8 天 7 晚・v3.2・更新 12/29</p>
     ${todayN?`<button class="btn today-btn" data-go="d${todayN}">看今天的行程</button>`:''}
-    ${sec('航班（當地時間）')}`
-  + group(flight('8/17 去程','JX862','桃園','11:35','仙台','16:00') + flight('8/24 回程','JX863','仙台','17:20','桃園','20:10')
+    <div style="height:16px"></div>`
+  + group(fold('flight','✈️','航班','8/17 11:35 去・8/24 17:20 回',flight('8/17 去程','JX862','桃園','11:35','仙台','16:00') + flight('8/24 回程','JX863','仙台','17:20','桃園','20:10')
       + `<div class="card flat"><span class="head"><span>每人約 17,750 元，含 23 公斤行李</span></span></div>`)
-  + sec('八天行程（點一天看細節）')
-  + group(plan.map((t,k)=>`<button class="row day${k+1===todayN?' now':''}" data-go="d${k+1}"><span class="num">D${k+1}<small>8/${17+k}</small></span><span class="head"><b>${t}</b></span></button>`).join(''))
-  + sec('住宿｜全部雙人房、含早餐')
-  + group(link('guide/hotels','🏨','8/17–19（3 晚）Dormy Inn 仙台站前','仙台駅西口步行約 4 分鐘')
+  + fold('plan','🗓','八天行程','點一天看細節',plan.map((t,k)=>`<button class="row day${k+1===todayN?' now':''}" data-go="d${k+1}"><span class="num">D${k+1}<small>8/${17+k}</small></span><span class="head"><b>${t}</b></span></button>`).join(''))
+  + fold('stay','🏨','住宿','4 段・全部雙人房、含早餐',link('guide/hotels','🏨','8/17–19（3 晚）Dormy Inn 仙台站前','仙台駅西口步行約 4 分鐘')
       + link('guide/hotels','🏨','8/20–21（2 晚）JAL City 青森','青森駅東口步行約 6 分鐘')
       + link('guide/hotels','🏨','8/22（1 晚）Dormy Inn 仙台站前','回到同一家，領大行李')
       + link('guide/hotels','♨️','8/23（1 晚）秋保 瑞鳳','仙台駅東口 14:00 接駁'))
-  + sec('🧳 大行李在哪裡')
-  + group(link('d4','1','8/20 早上｜寄放 Dormy Inn','只帶小包去青森')
+  + fold('bags','🧳','大行李在哪裡','8/20 寄放 → 8/24 上車',link('d4','1','8/20 早上｜寄放 Dormy Inn','只帶小包去青森')
       + link('d6','2','8/22 晚上｜領回，宅配到瑞鳳','指定 8/23 送達')
       + link('d7','3','8/23｜小包搭接駁','大行李在瑞鳳等')
       + link('d8','4','8/24｜寄櫃台，13:00 上車','直達仙台機場'))
-  + sec('⚠ 訂房時要確認')
-  + group(item('👥','總人數','影響包車車型與房間數')
+  + fold('todo','⚠️','訂房時要確認','4 件事',item('👥','總人數','影響包車車型與房間數')
       + item('🧳','Dormy Inn 寄放大行李','8/20 早上～8/22 晚上，跨 2 晚')
       + item('📦','瑞鳳代收宅急便','8/23 送達；8/24 退房後保管到 13:00')
       + item('🚌','瑞鳳 14:00 接駁','訂房時一起約，人多怕滿'))
-  + sec('交通與預算')
-  + group(item('🚌','包車','8/19 藏王、8/21 奧入瀨、8/24 去機場') + item('🚄','新幹線','8/20、8/22，要買車票')
+  + fold('cost','💰','交通與預算','每人約 55,600（10 人）',item('🚌','包車','8/19 藏王、8/21 奧入瀨、8/24 去機場') + item('🚄','新幹線','8/20、8/22，要買車票')
       + link('guide/tickets','🎫','車票與 Suica','哪段刷卡、哪段買票')
       + feeCard())
-  + sec('出發前')
-  + group(
+  + fold('prep','🌤','出發前','天氣、出門確認',
       card('🌤','天氣與穿著','山區與夜晚較涼',
         p('白天市區偏熱，山區與夜晚明顯涼。長輩帶一件薄外套。')
         + p('出發前再查：<a target="_blank" rel="noopener noreferrer" href="https://www.jma.go.jp/bosai/forecast/">日本氣象廳預報 ↗</a>'))
-    + card('📦','出門確認','護照、手機、行動電源、薄外套', p('其他忘了，現場都能買。')))
+    + card('📦','出門確認','護照、手機、行動電源、薄外套', p('其他忘了，現場都能買。'))))
   + `<p class="meta" style="text-align:center;margin-top:16px">點上方標題可更新・版本 ${BUILD.slice(4,6)}/${BUILD.slice(6,8)} ${BUILD.slice(8,10)}:${BUILD.slice(10)}</p>`;
 }
 
@@ -564,7 +569,7 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkDa
 setInterval(checkDate, 60000);
 
 // 自動更新：主畫面捷徑常卡舊快取。向伺服器要最新版，版號不同就重新載入（改版時 BUILD 要跟著改）
-const BUILD = '202612291545';
+const BUILD = '202612291550';
 async function checkUpdate(){
   if(!location.protocol.startsWith('http') || document.hidden) return;
   try{
